@@ -1,2 +1,61 @@
-<nav class="nav-menu" @onclick="OnNavigate"><div class="nav-group"><div class="nav-section-label">Workspace</div><NavLink class="nav-link" href="" Match="NavLinkMatch.All"><span class="nav-icon">⌂</span>Tableau de bord</NavLink><NavLink class="nav-link" href="players"><span class="nav-icon">♙</span>Joueurs<span class="nav-badge">128</span></NavLink><NavLink class="nav-link" href="scouting"><span class="nav-icon">⌖</span>Détection des talents</NavLink><NavLink class="nav-link" href="comparison"><span class="nav-icon">⇄</span>Comparaison</NavLink></div><div class="nav-group"><div class="nav-section-label">Performance</div><NavLink class="nav-link" href="arena"><span class="nav-icon">✦</span>NextStar Arena<span class="nav-badge" style="background:#d39945">Bêta</span></NavLink><NavLink class="nav-link" href="reports"><span class="nav-icon">▤</span>Rapports</NavLink></div><div class="nav-group"><div class="nav-section-label">Système</div><NavLink class="nav-link" href="settings"><span class="nav-icon">⚙</span>Paramètres</NavLink></div></nav>
-@code { [Parameter] public EventCallback OnNavigate { get; set; } }
+@inject AppStateService State
+@implements IDisposable
+
+<nav class="nav-menu" @onclick="OnNavigate">
+    <div class="nav-group">
+        <div class="nav-section-label">@State.T("Workspace", "Workspace")</div>
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <span class="nav-icon">⬡</span>
+            <span class="nav-text">@State.T("Tableau de bord", "Dashboard")</span>
+        </NavLink>
+        <NavLink class="nav-link" href="players">
+            <span class="nav-icon">★</span>
+            <span class="nav-text">@State.T("Joueurs & Cartes", "Players & Cards")</span>
+            @if (PlayerCount > 0)
+            {
+                <span class="nav-badge">@PlayerCount</span>
+            }
+        </NavLink>
+        <NavLink class="nav-link" href="scouting">
+            <span class="nav-icon">◎</span>
+            <span class="nav-text">@State.T("Mode Scout", "Scout Mode")</span>
+        </NavLink>
+        <NavLink class="nav-link" href="comparison">
+            <span class="nav-icon">⇄</span>
+            <span class="nav-text">@State.T("Comparaison", "Comparison")</span>
+        </NavLink>
+        <NavLink class="nav-link" href="analytics">
+            <span class="nav-icon">◔</span>
+            <span class="nav-text">@State.T("Statistiques", "Analytics")</span>
+        </NavLink>
+    </div>
+
+    <div class="nav-group">
+        <div class="nav-section-label">@State.T("Signature & Jeu", "Signature & Match")</div>
+        <NavLink class="nav-link" href="arena">
+            <span class="nav-icon">⚽</span>
+            <span class="nav-text">NextStar Arena</span>
+            <span class="nav-badge gold">LIVE</span>
+        </NavLink>
+        <NavLink class="nav-link" href="reports">
+            <span class="nav-icon">▤</span>
+            <span class="nav-text">@State.T("Rapports PDF", "Constellation PDF")</span>
+        </NavLink>
+    </div>
+
+    <div class="nav-group">
+        <div class="nav-section-label">@State.T("Système", "System")</div>
+        <NavLink class="nav-link" href="settings">
+            <span class="nav-icon">⚙</span>
+            <span class="nav-text">@State.T("Paramètres", "Settings")</span>
+        </NavLink>
+    </div>
+</nav>
+
+@code {
+    [Parameter] public EventCallback OnNavigate { get; set; }
+    [Parameter] public int PlayerCount { get; set; }
+
+    protected override void OnInitialized() => State.OnChange += StateHasChanged;
+    public void Dispose() => State.OnChange -= StateHasChanged;
+}

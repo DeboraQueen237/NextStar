@@ -1,7 +1,432 @@
 @inherits LayoutComponentBase
-<div class="app-shell">
-    <aside class="sidebar @(sidebarOpen ? "is-open" : "")"><div class="brand-lockup"><img src="images/logo.png" alt="NextStar" class="brand-logo" /><div><strong>NextStar</strong><small>CAREER & TALENT</small></div></div><div class="workspace-switcher"><span class="avatar avatar-small">NS</span><span><b>Académie NextStar</b><small>Workspace principal</small></span><span class="chevron">⌄</span></div><NavMenu OnNavigate="CloseSidebar" /><div class="sidebar-bottom"><div class="support-card"><span class="support-icon">✦</span><div><b>Besoin d'aide ?</b><small>Découvrir le guide NextStar</small></div><span>↗</span></div><div class="user-card"><span class="avatar">DQ</span><span><b>Debora Queen</b><small>Administratrice</small></span><span class="more">•••</span></div></div></aside>
-    @if (sidebarOpen) { <button class="sidebar-backdrop" @onclick="CloseSidebar" aria-label="Fermer le menu"></button> }
-    <main class="main-area"><header class="topbar"><button class="mobile-menu" @onclick="ToggleSidebar" aria-label="Ouvrir le menu">☰</button><div class="breadcrumbs"><span>Vue d'ensemble</span><span class="crumb-separator">/</span><b>@CurrentTitle</b></div><div class="topbar-actions"><button class="icon-button" title="Rechercher">⌕</button><button class="icon-button notification" title="Notifications">♢<i></i></button><span class="topbar-divider"></span><button class="language-button">FR <span>⌄</span></button><span class="avatar avatar-small">DQ</span></div></header><section class="content-area">@Body</section></main>
+@inject AppStateService State
+@inject NextStarApiClient Api
+@inject NavigationManager NavManager
+@implements IDisposable
+
+<div class="app-shell @(sidebarCollapsed ? "is-collapsed" : "")">
+    <aside class="sidebar @(sidebarOpen ? "is-open" : "")">
+        <div class="brand-lockup">
+            <a href="" class="brand-link" @onclick="CloseSidebar">
+                <img src="images/logo.png" alt="NextStar" class="brand-logo" />
+                <div class="brand-copy">
+                    <strong>NextStar</strong>
+                    <small>CONSTELLATION PRO</small>
+                </div>
+            </a>
+            <button type="button" class="collapse-btn" @onclick="ToggleCollapse" title="@State.T("Réduire la barre", "Collapse sidebar")">
+                @(sidebarCollapsed ? "»" : "«")
+            </button>
+        </div>
+
+        <div class="workspace-wrap">
+            <button type="button" class="workspace-switcher" @onclick="() => workspaceMenuOpen = !workspaceMenuOpen">
+                <span class="avatar avatar-small">NS</span>
+                <span class="ws-text">
+                    <b>@State.Workspace</b>
+                    <small>@(State.IsApiOnline ? "● SQLite API Live" : "● PWA Local Engine")</small>
+                </span>
+                <span class="chevron">⌄</span>
+            </button>
+            @if (workspaceMenuOpen)
+            {
+                <div class="dropdown-popover">
+                    @foreach (var ws in workspaces)
+                    {
+                        <button type="button" class="dropdown-item @(State.Workspace == ws ? "is-active" : "")" @onclick="() => SelectWorkspace(ws)">
+                            <span>✦</span> @ws
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        <NavMenu OnNavigate="CloseSidebar" PlayerCount="playerCount" />
+
+        <div class="sidebar-bottom">
+            <button type="button" class="support-card" @onclick="OpenHelp">
+                <span class="support-icon">✦</span>
+                <div class="support-copy">
+                    <b>@State.T("Guide & Raccourcis", "Guide & Shortcuts")</b>
+                    <small>@State.T("Découvrir StarScore™ & Arena", "Explore StarScore™ & Arena")</small>
+                </div>
+                <span class="support-arrow">↗</span>
+            </button>
+
+            <button type="button" class="user-card" @onclick="OpenProfile">
+                <span class="avatar">@Initials(State.UserName)</span>
+                <span class="user-copy">
+                    <b>@State.UserName</b>
+                    <small>@State.RoleLabel(State.UserRole)</small>
+                </span>
+                <span class="more">•••</span>
+            </button>
+        </div>
+    </aside>
+
+    @if (sidebarOpen)
+    {
+        <button type="button" class="sidebar-backdrop" @onclick="CloseSidebar" aria-label="Fermer le menu"></button>
+    }
+
+    <main class="main-area">
+        <header class="topbar">
+            <button type="button" class="mobile-menu" @onclick="ToggleSidebar" aria-label="Ouvrir le menu">☰</button>
+            <div class="breadcrumbs">
+                <span>@State.Workspace</span>
+                <span class="crumb-separator">/</span>
+                <b>@CurrentTitle</b>
+            </div>
+
+            <div class="topbar-actions">
+                <button type="button" class="search-trigger" @onclick="OpenSearch" title="@State.T("Recherche globale", "Global search")">
+                    <span>⌕</span>
+                    <span class="search-trigger-label">@State.T("Rechercher un joueur, ADN...", "Search player, DNA...")</span>
+                    <kbd>Ctrl K</kbd>
+                </button>
+
+                <button type="button" class="icon-button theme-toggle" @onclick="State.ToggleThemeAsync" title="@State.T("Changer de thème (Clair / Sombre)", "Toggle Light / Dark theme")">
+                    @(State.Theme == "light" ? "🌙" : "☀️")
+                </button>
+
+                <button type="button" class="language-button" @onclick="State.ToggleLanguageAsync" title="@State.T("Changer de langue FR / EN", "Switch language FR / EN")">
+                    <span class="lang-flag">@(State.IsEn ? "🇬🇧" : "🇫🇷")</span>
+                    <span>@(State.IsEn ? "EN" : "FR")</span>
+                </button>
+
+                <button type="button" class="icon-button notification" @onclick="OpenAlerts" title="@State.T("Notifications & Alertes", "Notifications & Alerts")">
+                    🔔
+                    @if (State.UnreadAlertsCount > 0)
+                    {
+                        <span class="notif-count">@State.UnreadAlertsCount</span>
+                    }
+                </button>
+
+                <span class="topbar-divider"></span>
+
+                <button type="button" class="profile-chip" @onclick="OpenProfile">
+                    <span class="avatar avatar-small">@Initials(State.UserName)</span>
+                    <span class="role-badge">@State.UserRole</span>
+                </button>
+            </div>
+        </header>
+
+        <section class="content-area">
+            @Body
+        </section>
+
+        <!-- Mobile Bottom Tab Bar -->
+        <nav class="mobile-bottom-nav" aria-label="Navigation mobile">
+            <NavLink href="" Match="NavLinkMatch.All"><span>⬡</span><small>@State.T("Accueil", "Home")</small></NavLink>
+            <NavLink href="players"><span>★</span><small>@State.T("Joueurs", "Players")</small></NavLink>
+            <NavLink href="arena"><span>⚽</span><small>Arena</small></NavLink>
+            <NavLink href="scouting"><span>◎</span><small>Scout</small></NavLink>
+            <NavLink href="settings"><span>⚙</span><small>@State.T("Réglages", "Settings")</small></NavLink>
+        </nav>
+    </main>
 </div>
-@code { private bool sidebarOpen; [Inject] private NavigationManager NavManager { get; set; } = default!; private string CurrentTitle => NavManager.Uri.Contains("players") ? "Joueurs" : NavManager.Uri.Contains("scouting") ? "Détection des talents" : NavManager.Uri.Contains("comparison") ? "Comparaison" : NavManager.Uri.Contains("arena") ? "Arena" : NavManager.Uri.Contains("reports") ? "Rapports" : "Tableau de bord"; private void ToggleSidebar() => sidebarOpen = !sidebarOpen; private void CloseSidebar() => sidebarOpen = false; }
+
+<!-- GLOBAL SEARCH MODAL -->
+@if (State.IsSearchModalOpen)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-card modal-md" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h3>⌕ @State.T("Recherche Constellation", "Constellation Search")</h3>
+                <button type="button" class="close-btn" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="modal-body">
+                <input class="global-search-input" value="@quickQuery" @oninput="OnQuickSearchInput" placeholder="@State.T("Nom, club, code ADN (ex: WG-SPD), archétype...", "Name, club, DNA code, archetype...")" autofocus />
+                <div class="quick-results">
+                    @foreach (var p in quickResults.Take(6))
+                    {
+                        <button type="button" class="quick-result-row" @onclick="() => JumpToPlayer(p.Id)">
+                            <FifaAvatarSvg Avatar="p.Avatar" Size="42" ShowBackdrop="false" />
+                            <div class="qr-info">
+                                <b>@p.Name</b>
+                                <small>@State.PosLabel(p.PositionEnum) · @p.Club · <code>@p.DnaCode</code></small>
+                            </div>
+                            <span class="pill">@p.Score.ToString("0.0")</span>
+                        </button>
+                    }
+                    @if (quickResults.Count == 0)
+                    {
+                        <div class="empty-state" style="padding:24px">@State.T("Aucun résultat trouvé.", "No matching profiles.")</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ALERTS / NOTIFICATIONS DRAWER -->
+@if (State.IsAlertsDrawerOpen)
+{
+    <div class="modal-overlay drawer-overlay" @onclick="CloseModals">
+        <div class="drawer-panel" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h3>🔔 @State.T("Alertes & Signaux", "Alerts & Signals")</h3>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <button type="button" class="link-action" @onclick="MarkAllRead">@State.T("Tout lire", "Mark all read")</button>
+                    <button type="button" class="close-btn" @onclick="CloseModals">✕</button>
+                </div>
+            </div>
+            <div class="drawer-body">
+                @foreach (var a in alerts)
+                {
+                    <div class="alert-card @(a.IsRead ? "is-read" : "") sev-@a.Severity.ToLowerInvariant()">
+                        <div class="alert-top">
+                            <strong>@a.PlayerName</strong>
+                            <span class="pill @(a.Severity == "Urgent" ? "danger" : a.Severity == "Warning" ? "warning" : "neutral")">@a.Severity</span>
+                        </div>
+                        <p>@(State.IsEn ? a.MessageEn : a.MessageFr)</p>
+                        <div class="alert-actions">
+                            @if (a.PlayerId.HasValue)
+                            {
+                                <button type="button" class="link-action" @onclick="() => JumpToPlayer(a.PlayerId.Value)">@State.T("Ouvrir la fiche →", "Open profile →")</button>
+                            }
+                            @if (!a.IsRead)
+                            {
+                                <button type="button" class="link-action" @onclick="() => MarkOneRead(a.Id)">@State.T("Marquer lu", "Mark read")</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- HELP / GUIDE MODAL -->
+@if (State.IsHelpModalOpen)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-card modal-md" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h3>✦ @State.T("Guide rapide NextStar Constellation", "NextStar Constellation Quick Guide")</h3>
+                <button type="button" class="close-btn" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="modal-body help-grid">
+                <div class="help-block">
+                    <h4>★ StarScore™ & @State.T("5 Piliers", "5 Pillars")</h4>
+                    <p>@State.T("Chaque joueur possède une étoile unique à 5 branches (Technique, Physique, Mental, Tactique, Régularité), un facteur d'âge transparent et une marge d'incertitude ±.", "Every player has a unique 5-branch star (Technique, Physical, Mental, Tactical, Consistency), transparent age adjustment, and ± uncertainty margin.")</p>
+                </div>
+                <div class="help-block">
+                    <h4>🃏 @State.T("Cartes & Avatars FIFA", "FIFA-Style Cards & Avatars")</h4>
+                    <p>@State.T("Personnalisez l'avatar footballistique de chaque talent (teint, coiffure, maillot, numéro, accessoires) depuis sa fiche ou à la création.", "Customize each talent's football avatar (skin tone, hairstyle, kit pattern, number, accessories) from their profile or creation form.")</p>
+                </div>
+                <div class="help-block">
+                    <h4>⚽ NextStar Arena (@State.T("Mode Jeu & Simulation", "Game & Simulation"))</h4>
+                    <p>@State.T("Optimisez votre 11, lancez 500 simulations Monte-Carlo, jouez un vrai match 2D (WASD/Flèches, Espace=Passe, X=Tir, C=Profondeur, Shift=Sprint) et entraînez-vous à l'Académie de Coaching.", "Optimize your XI, run 500 Monte-Carlo simulations, play a real 2D match (WASD/Arrows, Space=Pass, X=Shoot, C=Through, Shift=Sprint), and train in the Coaching Academy.")</p>
+                </div>
+                <div class="help-block">
+                    <h4>🌍 @State.T("Bilingue FR/EN & Thèmes", "Bilingual FR/EN & Themes")</h4>
+                    <p>@State.T("Basculez instantanément entre Français/English et Sombre/Clair via la barre supérieure ou Paramètres.", "Switch instantly between Français/English and Dark/Light from the topbar or Settings.")</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- USER PROFILE & ROLE / JWT AUTH MODAL -->
+@if (State.IsProfileModalOpen)
+{
+    <div class="modal-overlay" @onclick="CloseModals">
+        <div class="modal-card modal-md" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h3>👤 @State.T("Profil, Rôles & Connexion JWT", "Profile, Roles & JWT Login")</h3>
+                <button type="button" class="close-btn" @onclick="CloseModals">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="profile-summary-bar">
+                    <span class="avatar">@Initials(State.UserName)</span>
+                    <div>
+                        <b>@State.UserName</b>
+                        <small>@State.UserEmail · <span class="pill">@State.RoleLabel(State.UserRole)</span></small>
+                    </div>
+                </div>
+
+                <h4 style="margin:16px 0 10px;font-size:12px;color:var(--muted);text-transform:uppercase">@State.T("Bascule rapide de rôle (Démo)", "Quick Role Switch (Demo)")</h4>
+                <div class="role-grid">
+                    <button type="button" class="button @(State.UserRole == "Admin" ? "button-primary" : "button-outline")" @onclick='() => SwitchDemoRole("Debora Queen", "admin@nextstar.app", "Admin")'>👑 Admin</button>
+                    <button type="button" class="button @(State.UserRole == "Recruiter" ? "button-primary" : "button-outline")" @onclick='() => SwitchDemoRole("Kévin Scout", "scout@nextstar.app", "Recruiter")'>◎ @State.T("Recruteur", "Recruiter")</button>
+                    <button type="button" class="button @(State.UserRole == "Coach" ? "button-primary" : "button-outline")" @onclick='() => SwitchDemoRole("Sébastien Girard", "coach@nextstar.app", "Coach")'>⚽ @State.T("Entraîneur", "Coach")</button>
+                    <button type="button" class="button @(State.UserRole == "ReadOnly" ? "button-primary" : "button-outline")" @onclick='() => SwitchDemoRole("Clara Invitée", "viewer@nextstar.app", "ReadOnly")'>👁 @State.T("Lecture seule", "Read-Only")</button>
+                </div>
+
+                <hr class="divider" />
+                <h4 style="margin:0 0 10px;font-size:12px;color:var(--muted);text-transform:uppercase">@State.T("Authentification API JWT", "API JWT Authentication")</h4>
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label>Email</label>
+                        <input @bind="loginEmail" placeholder="admin@nextstar.app" />
+                    </div>
+                    <div class="form-field">
+                        <label>@State.T("Mot de passe", "Password")</label>
+                        <input type="password" @bind="loginPassword" />
+                    </div>
+                </div>
+                <button type="button" class="button button-accent" style="width:100%;justify-content:center" @onclick="SubmitLogin">
+                    🔐 @State.T("Se connecter (JWT)", "Sign In (JWT)")
+                </button>
+                @if (!string.IsNullOrWhiteSpace(loginFeedback))
+                {
+                    <div class="section-note" style="margin:12px 0 0">@loginFeedback</div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- TOAST STACK -->
+@if (State.Toasts.Count > 0)
+{
+    <div class="toast-stack">
+        @foreach (var t in State.Toasts)
+        {
+            <div class="toast-item tone-@t.Tone">
+                <div>
+                    <strong>@t.Title</strong>
+                    <small>@t.Message</small>
+                </div>
+                <button type="button" @onclick="() => State.DismissToast(t.Id)">✕</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool sidebarOpen;
+    private bool sidebarCollapsed;
+    private bool workspaceMenuOpen;
+    private int playerCount = 15;
+    private string quickQuery = "";
+    private List<PlayerCardDto> allCachedPlayers = [];
+    private List<PlayerCardDto> quickResults = [];
+    private List<AlertDto> alerts = [];
+    private string loginEmail = "admin@nextstar.app";
+    private string loginPassword = "NextStar2026!";
+    private string loginFeedback = "";
+
+    private readonly string[] workspaces = ["Académie NextStar", "Cellule Recrutement Pro", "Pôle Espoirs U19"];
+
+    private string CurrentTitle => NavManager.Uri switch
+    {
+        var u when u.Contains("/players/") => State.T("Fiche Constellation", "Constellation Profile"),
+        var u when u.Contains("/players") => State.T("Joueurs & Cartes", "Players & Cards"),
+        var u when u.Contains("/scouting") => State.T("Mode Scout", "Scout Mode"),
+        var u when u.Contains("/comparison") => State.T("Comparaison", "Comparison"),
+        var u when u.Contains("/analytics") => State.T("Statistiques", "Analytics"),
+        var u when u.Contains("/arena") => "NextStar Arena",
+        var u when u.Contains("/reports") => State.T("Rapports Constellation", "Constellation Reports"),
+        var u when u.Contains("/settings") => State.T("Paramètres", "Settings"),
+        _ => State.T("Tableau de bord", "Dashboard")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.OnChange += HandleStateChange;
+        await State.InitializeAsync();
+        var dash = await Api.GetDashboardAsync();
+        playerCount = dash.PlayerCount;
+        alerts = dash.ActiveAlerts.ToList();
+        StateHasChanged();
+    }
+
+    private void HandleStateChange() => InvokeAsync(StateHasChanged);
+    private void ToggleSidebar() => sidebarOpen = !sidebarOpen;
+    private void CloseSidebar() => sidebarOpen = false;
+    private void ToggleCollapse() => sidebarCollapsed = !sidebarCollapsed;
+
+    private async Task SelectWorkspace(string ws)
+    {
+        workspaceMenuOpen = false;
+        await State.SetWorkspaceAsync(ws);
+    }
+
+    private async Task OpenSearch()
+    {
+        State.IsSearchModalOpen = true;
+        quickQuery = "";
+        allCachedPlayers = await Api.GetPlayersAsync();
+        quickResults = allCachedPlayers;
+    }
+
+    private void OnQuickSearchInput(ChangeEventArgs e)
+    {
+        quickQuery = e.Value?.ToString() ?? "";
+        quickResults = string.IsNullOrWhiteSpace(quickQuery)
+            ? allCachedPlayers
+            : allCachedPlayers.Where(p =>
+                p.Name.Contains(quickQuery, StringComparison.OrdinalIgnoreCase) ||
+                p.Club.Contains(quickQuery, StringComparison.OrdinalIgnoreCase) ||
+                p.DnaCode.Contains(quickQuery, StringComparison.OrdinalIgnoreCase) ||
+                p.Archetype.Contains(quickQuery, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private async Task OpenAlerts()
+    {
+        State.IsAlertsDrawerOpen = true;
+        alerts = await Api.GetAlertsAsync();
+    }
+
+    private async Task MarkOneRead(Guid id)
+    {
+        await Api.MarkAlertReadAsync(id);
+        alerts = await Api.GetAlertsAsync();
+    }
+
+    private async Task MarkAllRead()
+    {
+        await Api.MarkAllAlertsReadAsync();
+        alerts = await Api.GetAlertsAsync();
+        State.ShowToast(State.T("Alertes traitées", "Alerts cleared"), State.T("Toutes les notifications ont été marquées comme lues.", "All notifications marked as read."), "info");
+    }
+
+    private void OpenHelp() => State.IsHelpModalOpen = true;
+    private void OpenProfile() { loginFeedback = ""; State.IsProfileModalOpen = true; }
+
+    private void CloseModals()
+    {
+        State.IsSearchModalOpen = false;
+        State.IsAlertsDrawerOpen = false;
+        State.IsHelpModalOpen = false;
+        State.IsProfileModalOpen = false;
+    }
+
+    private void JumpToPlayer(Guid id)
+    {
+        CloseModals();
+        NavManager.NavigateTo($"players/{id}");
+    }
+
+    private void SwitchDemoRole(string name, string email, string role)
+    {
+        State.SetUserSession(name, email, role);
+        State.ShowToast(State.T("Rôle activé", "Role switched"), $"{name} ({State.RoleLabel(role)})", "info");
+        CloseModals();
+    }
+
+    private async Task SubmitLogin()
+    {
+        var resp = await Api.LoginAsync(loginEmail, loginPassword);
+        if (resp is not null)
+        {
+            State.SetUserSession(resp.DisplayName, resp.Email, resp.Role, resp.Token);
+            State.ShowToast("JWT OK", $"{State.T("Connecté en tant que", "Signed in as")} {resp.DisplayName} ({resp.Role})");
+            CloseModals();
+        }
+        else
+        {
+            loginFeedback = State.T("Identifiants invalides ou API hors ligne (utilisez admin@nextstar.app / NextStar2026!).", "Invalid credentials or API offline (use admin@nextstar.app / NextStar2026!).");
+        }
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 ? $"{parts[0][0]}{parts[1][0]}".ToUpperInvariant() : (name.Length >= 2 ? name[..2].ToUpperInvariant() : "NS");
+    }
+
+    public void Dispose() => State.OnChange -= HandleStateChange;
+}

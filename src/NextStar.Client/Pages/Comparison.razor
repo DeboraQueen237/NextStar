@@ -1,8 +1,219 @@
 @page "/comparison"
-@using NextStar.Client.Services
-@inject DemoDataService Data
-<PageTitle>Comparaison | NextStar</PageTitle>
-<div class="page-heading"><div><div class="eyebrow">NextStar Core</div><h1>Comparer les profils</h1><p>Mettez en regard les forces, les axes de progrès et la marge d'incertitude.</p></div><button class="button button-primary">⇩ Exporter la comparaison</button></div>
-<section class="card"><div class="card-head"><div><h2>Face-à-face</h2><p>Les valeurs sont ajustées au poste principal de chaque joueur.</p></div><div style="display:flex;gap:8px"><span class="pill">StarScore</span><span class="pill neutral">Radar</span></div></div><div class="table-card" style="overflow:auto"><table class="data-table"><thead><tr><th>Critère</th><th>Aminata Diallo<br><small>Ailier</small></th><th>Léo Martin<br><small>Relayeur</small></th><th>Lecture</th></tr></thead><tbody>@foreach (var row in rows) { <tr><td><b>@row.Label</b><small style="display:block;color:var(--muted)">@row.Weight% du score</small></td><td><b style="color:var(--teal)">@row.A</b></td><td><b style="color:var(--violet)">@row.B</b></td><td><span class="pill @(row.A >= row.B ? "" : "neutral")">@(row.A >= row.B ? "Aminata" : "Léo")</span></td></tr> }</tbody></table></div></section>
-<div class="split-grid" style="margin-top:18px"><section class="card"><div class="card-head"><div><h2>Lecture synthétique</h2><p>Ce que le modèle met en évidence</p></div></div><div class="section-note">Aminata domine sur la vitesse et le dribble, tandis que Léo apporte davantage de contrôle et de vision dans l'axe. La comparaison reste indicative : les profils jouent des rôles différents.</div></section><section class="card"><div class="card-head"><div><h2>Compatibilité d'effectif</h2><p>Avec le onze actuel</p></div><span class="pill">82%</span></div><div style="padding:0 22px 22px"><div class="metric-row"><span>Complémentarité</span><b>88</b></div><div class="metric-row"><span>Couverture des zones</span><b>79</b></div><div class="metric-row"><span>Risque de doublon</span><b style="color:var(--green)">Faible</b></div></div></section></div>
-@code { private readonly (string Label,int Weight,int A,int B)[] rows = [("Vitesse",20,91,74),("Technique",12,88,86),("Dribble",17,86,68),("Passe",10,76,92),("Vision",8,78,90),("Tactique",5,72,84),("Régularité",7,79,81)]; }
+@inject NextStarApiClient Api
+@inject AppStateService State
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>@State.T("Comparaison | NextStar", "Comparison | NextStar")</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">NextStar Core · Head-to-Head Intelligence</div>
+        <h1>@State.T("Comparer deux profils", "Compare Player Profiles")</h1>
+        <p>@State.T("Sélectionnez librement deux joueurs pour comparer leurs cartes FIFA, radars, piliers et compatibilité d'effectif.", "Pick any two players to compare FIFA cards, overlaid radars, pillars, and squad compatibility.")</p>
+    </div>
+    <div class="heading-actions">
+        <button type="button" class="button button-outline" @onclick="SwapPlayers">⇄ @State.T("Inverser", "Swap")</button>
+        <button type="button" class="button button-primary" @onclick="ExportComparison">⇩ @State.T("Exporter CSV", "Export CSV")</button>
+    </div>
+</div>
+
+@if (players.Count >= 2 && detailA is not null && detailB is not null)
+{
+    var pA = detailA.Player;
+    var pB = detailB.Player;
+
+    <section class="card card-pad" style="padding-top:18px;margin-bottom:18px">
+        <div class="form-row-2">
+            <div class="form-field" style="margin-bottom:0">
+                <label style="color:var(--teal)">● @State.T("Joueur A (Turquoise)", "Player A (Teal)")</label>
+                <select value="@playerAId" @onchange="OnSelectA">
+                    @foreach (var p in players)
+                    {
+                        <option value="@p.Id">@p.Name · @State.PosLabel(p.PositionEnum) (OVR @p.Score.ToString("0.0"))</option>
+                    }
+                </select>
+            </div>
+            <div class="form-field" style="margin-bottom:0">
+                <label style="color:var(--gold)">● @State.T("Joueur B (Or)", "Player B (Gold)")</label>
+                <select value="@playerBId" @onchange="OnSelectB">
+                    @foreach (var p in players)
+                    {
+                        <option value="@p.Id">@p.Name · @State.PosLabel(p.PositionEnum) (OVR @p.Score.ToString("0.0"))</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid-3" style="margin-bottom:18px;align-items:center">
+        <StarCard Player="pA" OnSelect="OpenPlayer" />
+
+        <section class="card" style="text-align:center;padding:16px">
+            <h3 style="font-size:15px;margin-bottom:6px">@State.T("Radar Superposé (5 Piliers)", "Overlaid 5-Pillar Radar")</h3>
+            <RadarComparisonSvg Axes="BuildPillarRadar(pA, pB)" ShowSecondSeries="true" />
+            <div style="display:flex;justify-content:center;gap:14px;font-size:11px;margin-top:4px">
+                <span style="color:#2DD4BF;font-weight:700">━ @pA.Name</span>
+                <span style="color:#E5B95C;font-weight:700">┅ @pB.Name</span>
+            </div>
+        </section>
+
+        <StarCard Player="pB" OnSelect="OpenPlayer" />
+    </div>
+
+    <section class="card table-card" style="margin-bottom:18px">
+        <div class="card-head">
+            <div>
+                <h2>@State.T("Face-à-face détaillé", "Detailed Face-Off")</h2>
+                <p>@State.T("Comparaison des 5 piliers StarScore™ et des indicateurs de rendement", "Comparison across the 5 StarScore™ pillars and match metrics")</p>
+            </div>
+            <span class="pill info">@State.T("Compatibilité duo", "Duo Compatibility"): @CompatibilityPct%</span>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>@State.T("Indicateur", "Metric")</th>
+                        <th>@pA.Name (@State.PosShort(pA.PositionEnum))</th>
+                        <th>@pB.Name (@State.PosShort(pB.PositionEnum))</th>
+                        <th>@State.T("Avantage", "Edge")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in ComparisonRows(pA, pB))
+                    {
+                        <tr>
+                            <td><b>@row.Label</b></td>
+                            <td><b style="color:var(--teal)">@row.ValA.ToString("0.0")</b></td>
+                            <td><b style="color:var(--gold)">@row.ValB.ToString("0.0")</b></td>
+                            <td>
+                                @if (Math.Abs(row.ValA - row.ValB) < 0.5)
+                                {
+                                    <span class="pill neutral">@State.T("Égalité", "Tie")</span>
+                                }
+                                else if (row.ValA > row.ValB)
+                                {
+                                    <span class="pill">@pA.Name (+@((row.ValA - row.ValB).ToString("0.0")))</span>
+                                }
+                                else
+                                {
+                                    <span class="pill warning">@pB.Name (+@((row.ValB - row.ValA).ToString("0.0")))</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="split-grid">
+        <section class="card">
+            <div class="card-head"><div><h2>@State.T("Lecture synthétique", "Synthetic Readout")</h2><p>@State.T("Synthèse objective des écarts", "Objective rule-based summary")</p></div></div>
+            <div class="section-note">
+                @BuildSummary(pA, pB)
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><div><h2>@State.T("Compatibilité d'effectif", "Squad Compatibility")</h2><p>@State.T("Synergie tactique dans le même 11", "Tactical synergy within the same XI")</p></div><span class="pill">@CompatibilityPct%</span></div>
+            <div class="metric-row"><span>@State.T("Complémentarité des rôles", "Role Complementarity")</span><b>@(pA.PositionEnum != pB.PositionEnum ? "91/100" : "58/100")</b></div>
+            <div class="metric-row"><span>@State.T("Équilibre Technique / Physique", "Tech / Physical Balance")</span><b>@BalanceScore/100</b></div>
+            <div class="metric-row"><span>@State.T("Risque de doublon tactique", "Overlap Risk")</span><b style="color:@(pA.PositionEnum != pB.PositionEnum ? "var(--green)" : "var(--gold)")">@(pA.PositionEnum != pB.PositionEnum ? State.T("Faible", "Low") : State.T("Moyen (même poste)", "Medium (same role)"))</b></div>
+        </section>
+    </div>
+}
+else
+{
+    <div class="empty-state">@State.T("Chargement des profils à comparer...", "Loading comparison profiles...")</div>
+}
+
+@code {
+    private List<PlayerCardDto> players = [];
+    private Guid playerAId, playerBId;
+    private PlayerDetailDto? detailA, detailB;
+
+    private int CompatibilityPct => detailA is null || detailB is null ? 80 :
+        Math.Clamp((detailA.Player.PositionEnum != detailB.Player.PositionEnum ? 84 : 62) + (int)Math.Round(Math.Abs(detailA.Player.Pillars.Technique - detailB.Player.Pillars.Physical) * 0.25), 45, 97);
+
+    private int BalanceScore => detailA is null || detailB is null ? 80 :
+        Math.Clamp((int)Math.Round((detailA.Player.Pillars.Technique + detailB.Player.Pillars.Physical + detailA.Player.Pillars.Tactical + detailB.Player.Pillars.Mental) / 4.0), 50, 98);
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.OnChange += HandleChange;
+        players = await Api.GetPlayersAsync();
+        if (players.Count >= 2)
+        {
+            playerAId = players[0].Id;
+            playerBId = players[1].Id;
+            if (Nav.Uri.Contains("?a="))
+            {
+                var raw = Nav.Uri.Split("?a=").LastOrDefault();
+                if (Guid.TryParse(raw, out var parsed) && players.Any(p => p.Id == parsed))
+                {
+                    playerAId = parsed;
+                    playerBId = players.First(p => p.Id != parsed).Id;
+                }
+            }
+            await LoadPairAsync();
+        }
+    }
+
+    private async Task LoadPairAsync()
+    {
+        detailA = await Api.GetPlayerDetailAsync(playerAId);
+        detailB = await Api.GetPlayerDetailAsync(playerBId);
+    }
+
+    private async Task OnSelectA(ChangeEventArgs e) { if (Guid.TryParse(e.Value?.ToString(), out var g)) { playerAId = g; await LoadPairAsync(); } }
+    private async Task OnSelectB(ChangeEventArgs e) { if (Guid.TryParse(e.Value?.ToString(), out var g)) { playerBId = g; await LoadPairAsync(); } }
+    private async Task SwapPlayers() { (playerAId, playerBId) = (playerBId, playerAId); await LoadPairAsync(); }
+    private void OpenPlayer(Guid id) => Nav.NavigateTo($"players/{id}");
+    private void HandleChange() => InvokeAsync(StateHasChanged);
+
+    private IReadOnlyList<RadarComparisonSvg.RadarAxis> BuildPillarRadar(PlayerCardDto a, PlayerCardDto b) =>
+    [
+        new(State.T("Technique", "Tech"), a.Pillars.Technique, b.Pillars.Technique),
+        new(State.T("Physique", "Phys"), a.Pillars.Physical, b.Pillars.Physical),
+        new(State.T("Mental", "Mental"), a.Pillars.Mental, b.Pillars.Mental),
+        new(State.T("Tactique", "Tact"), a.Pillars.Tactical, b.Pillars.Tactical),
+        new(State.T("Régularité", "Cons"), a.Pillars.Consistency, b.Pillars.Consistency)
+    ];
+
+    private IEnumerable<(string Label, double ValA, double ValB)> ComparisonRows(PlayerCardDto a, PlayerCardDto b) =>
+    [
+        ("StarScore™ Potentiel", a.Score, b.Score),
+        (State.T("Note de base", "Base Score"), a.BaseScore, b.BaseScore),
+        (State.T("Pilier Technique", "Technical Pillar"), a.Pillars.Technique, b.Pillars.Technique),
+        (State.T("Pilier Physique", "Physical Pillar"), a.Pillars.Physical, b.Pillars.Physical),
+        (State.T("Pilier Mental", "Mental Pillar"), a.Pillars.Mental, b.Pillars.Mental),
+        (State.T("Pilier Tactique", "Tactical Pillar"), a.Pillars.Tactical, b.Pillars.Tactical),
+        (State.T("Pilier Régularité", "Consistency Pillar"), a.Pillars.Consistency, b.Pillars.Consistency),
+        (State.T("Buts (saison)", "Season Goals"), a.Goals, b.Goals),
+        (State.T("Passes décisives", "Assists"), a.Assists, b.Assists)
+    ];
+
+    private string BuildSummary(PlayerCardDto a, PlayerCardDto b)
+    {
+        var leader = a.Score >= b.Score ? a : b;
+        var other = a.Score >= b.Score ? b : a;
+        return State.IsEn
+            ? $"{leader.Name} ({leader.Score:0.0}) holds an overall edge over {other.Name} ({other.Score:0.0}), with an archetype of {State.ArchetypeLabel(leader.Archetype)}. Playing as {State.PosLabel(a.PositionEnum)} and {State.PosLabel(b.PositionEnum)}, their tactical synergy is rated {CompatibilityPct}%. Comparisons are indicative decision aids."
+            : $"{leader.Name} ({leader.Score:0.0}) présente un indice potentiel supérieur à {other.Name} ({other.Score:0.0}) avec un profil {State.ArchetypeLabel(leader.Archetype)}. Leur complémentarité ({State.PosLabel(a.PositionEnum)} + {State.PosLabel(b.PositionEnum)}) est estimée à {CompatibilityPct}%. Lecture indicative d'aide à la décision.";
+    }
+
+    private async Task ExportComparison()
+    {
+        if (detailA is null || detailB is null) return;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Metric,{detailA.Player.Name},{detailB.Player.Name}");
+        foreach (var r in ComparisonRows(detailA.Player, detailB.Player))
+            sb.AppendLine($"\"{r.Label}\",{r.ValA:0.0},{r.ValB:0.0}");
+        await JS.InvokeVoidAsync("nextstarUI.downloadText", $"NextStar_Comparison_{DateTime.Now:yyyyMMdd}.csv", "text/csv;charset=utf-8", sb.ToString());
+        State.ShowToast(State.T("Comparaison exportée", "Comparison Exported"), "CSV");
+    }
+
+    public void Dispose() => State.OnChange -= HandleChange;
+}

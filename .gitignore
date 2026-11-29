@@ -480,3 +480,12 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# NextStar runtime data & backups
+data/
+backups/
+uploads/
+*.db
+*.db-shm
+*.db-wal
+

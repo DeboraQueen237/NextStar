@@ -1,4 +1,214 @@
 @page "/scouting"
-<PageTitle>Détection des talents | NextStar</PageTitle>
-<div class="page-heading"><div><div class="eyebrow">NextStar Signature</div><h1>Détection des talents</h1><p>Transformez une observation terrain en signal exploitable.</p></div><button class="button button-accent">＋ Nouvelle observation</button></div>
-<div class="split-grid"><section class="card"><div class="card-head"><div><h2>Nouvelle observation scout</h2><p>Formulaire mobile optimisé · Autosauvegarde activée</p></div><span class="pill">Brouillon</span></div><div style="padding:0 22px 22px"><div class="form-field"><label>Joueur observé</label><select><option>Sélectionner un profil...</option><option>Aminata Diallo · AS Dakar</option><option>Chloé Moreau · Bordeaux</option></select></div><div class="form-field"><label>Contexte</label><select><option>Match officiel</option><option>Entraînement</option><option>Tournoi</option></select></div><div class="form-field"><label>Note globale · 1 à 10</label><input type="range" min="1" max="10" value="8" /></div><div class="form-field"><label>Observation libre</label><textarea rows="4" placeholder="Ce qui a retenu votre attention..." ></textarea></div><button class="button button-primary" style="width:100%;justify-content:center">Enregistrer l'observation</button></div></section><section class="card"><div class="card-head"><div><h2>Dernières observations</h2><p>Vos signaux les plus récents</p></div><button class="link-action">Voir l'historique</button></div><div class="player-list"><div class="player-row"><span class="player-avatar gold">AD</span><div class="player-info"><span class="player-name">Aminata Diallo</span><span class="player-meta">Match · il y a 2h</span></div><span class="pill">8.7 / 10</span></div><div class="player-row"><span class="player-avatar violet">CM</span><div class="player-info"><span class="player-name">Chloé Moreau</span><span class="player-meta">Entraînement · hier</span></div><span class="pill">7.9 / 10</span></div><div class="player-row"><span class="player-avatar">IR</span><div class="player-info"><span class="player-name">Inès Robert</span><span class="player-meta">Match · 04 mars</span></div><span class="pill neutral">7.5 / 10</span></div></div><div class="section-note">Quand l'écart-type entre observateurs dépasse le seuil, NextStar le signale pour faciliter une deuxième lecture.</div></section></div>
+@inject NextStarApiClient Api
+@inject AppStateService State
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>@State.T("Mode Scout | NextStar", "Scout Mode | NextStar")</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">NextStar Signature · Mobile-First Field Mode</div>
+        <h1>@State.T("Détection des talents & Mode Scout", "Talent Detection & Scout Mode")</h1>
+        <p>@State.T("Saisissez une observation terrain rapide, utilisez la dictée vocale et détectez les écarts entre recruteurs.", "Capture rapid field observations, use voice dictation, and flag multi-scout divergence.")</p>
+    </div>
+    <div class="heading-actions">
+        <button type="button" class="button button-outline" @onclick="ResetForm">↺ @State.T("Nouveau brouillon", "New Draft")</button>
+    </div>
+</div>
+
+<div class="split-grid">
+    <section class="card">
+        <div class="card-head">
+            <div>
+                <h2>@State.T("Nouvelle observation terrain", "New Field Observation")</h2>
+                <p>@State.T("Sliders 1–10 · Pondération par expérience scout", "1–10 sliders · Weighted by scout seniority")</p>
+            </div>
+            <span class="pill info">@State.T("Note calculée", "Computed"): @ComputedOverall.ToString("0.0") / 10</span>
+        </div>
+
+        <div class="card-pad">
+            <div class="form-row-2">
+                <div class="form-field">
+                    <label>@State.T("Joueur observé", "Observed Player")</label>
+                    <select @bind="selectedPlayerId">
+                        @foreach (var p in players)
+                        {
+                            <option value="@p.Id">@p.Name · @State.PosLabel(p.PositionEnum) (@p.Club)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>@State.T("Contexte", "Context")</label>
+                    <select @bind="context">
+                        <option value="@ScoutContext.Match">@State.T("Match officiel", "Official Match")</option>
+                        <option value="@ScoutContext.Training">@State.T("Entraînement", "Training Session")</option>
+                        <option value="@ScoutContext.Tournament">@State.T("Tournoi / Détection", "Tournament / Trial")</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-field">
+                    <label>@State.T("Lieu / Stade", "Venue / Pitch")</label>
+                    <input @bind="location" placeholder="Stade, académie, ville..." />
+                </div>
+                <div class="form-field">
+                    <label>@State.T("Poids du scout", "Scout Weight"): <b>@scoutWeight.ToString("0.0")x</b></label>
+                    <input type="range" min="0.5" max="2.0" step="0.1" value="@Inv(scoutWeight)" @oninput="e => scoutWeight = ParseInv(e, scoutWeight)" />
+                </div>
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-field"><label>@State.T("Technique", "Technical"): <b>@techNote.ToString("0.0")/10</b></label><input type="range" min="1" max="10" step="0.5" value="@Inv(techNote)" @oninput="e => techNote = ParseInv(e, techNote)" /></div>
+                <div class="form-field"><label>@State.T("Physique", "Physical"): <b>@physNote.ToString("0.0")/10</b></label><input type="range" min="1" max="10" step="0.5" value="@Inv(physNote)" @oninput="e => physNote = ParseInv(e, physNote)" /></div>
+                <div class="form-field"><label>@State.T("Tactique", "Tactical"): <b>@tactNote.ToString("0.0")/10</b></label><input type="range" min="1" max="10" step="0.5" value="@Inv(tactNote)" @oninput="e => tactNote = ParseInv(e, tactNote)" /></div>
+                <div class="form-field"><label>@State.T("Mental", "Mental"): <b>@mentNote.ToString("0.0")/10</b></label><input type="range" min="1" max="10" step="0.5" value="@Inv(mentNote)" @oninput="e => mentNote = ParseInv(e, mentNote)" /></div>
+            </div>
+
+            <div class="form-field">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <label>@State.T("Observation libre", "Field Notes")</label>
+                    <button type="button" class="link-action" @onclick="StartVoice">
+                        @(listening ? State.T("🎙 Écoute en cours...", "🎙 Listening...") : State.T("🎙 Dictée vocale", "🎙 Voice Dictation"))
+                    </button>
+                </div>
+                <textarea rows="4" @bind="comment" placeholder="@State.T("Points marquants, intensité, prise d'information, comportement sans ballon...", "Key highlights, intensity, scanning, off-ball movement...")"></textarea>
+            </div>
+
+            <button type="button" class="button button-primary" style="width:100%;justify-content:center" disabled="@submitting" @onclick="SubmitObservation">
+                ✦ @(submitting ? "..." : State.T("Enregistrer l'observation", "Save Observation"))
+            </button>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <div>
+                <h2>@State.T("Flux d'observations", "Observations Feed") <span class="pill neutral">@FilteredObs.Count()</span></h2>
+                <p>@State.T("Signalement automatique si l'écart-type entre scouts ≥ 0.8", "Auto-flagged when observer std. dev. ≥ 0.8")</p>
+            </div>
+            <select class="filter-select" @bind="obsFilterPlayer">
+                <option value="">@State.T("Tous les joueurs", "All players")</option>
+                @foreach (var p in players)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="player-list">
+            @foreach (var o in FilteredObs)
+            {
+                <div class="alert-card @(o.HasDivergenceAlert ? "sev-warning" : "")" style="margin-bottom:10px">
+                    <div class="alert-top">
+                        <div>
+                            <button type="button" class="link-action" style="font-size:13.5px" @onclick='() => Nav.NavigateTo($"players/{o.PlayerId}")'>@o.PlayerName</button>
+                            <small style="display:block;color:var(--muted)">@o.ScoutName (@o.ScoutWeight.ToString("0.0")x) · @o.Context · @o.Location · @o.Date.ToString("dd/MM HH:mm")</small>
+                        </div>
+                        <span class="pill @(o.OverallNote >= 8 ? "" : "warning")">@o.OverallNote.ToString("0.0") / 10</span>
+                    </div>
+                    <p style="margin-top:6px">@o.Comment</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:10.5px;color:var(--muted)">
+                        <span>TEC @o.TechnicalNote.ToString("0.0")</span> · <span>PHY @o.PhysicalNote.ToString("0.0")</span> · <span>TAC @o.TacticalNote.ToString("0.0")</span> · <span>MEN @o.MentalNote.ToString("0.0")</span>
+                        @if (o.HasDivergenceAlert && o.ObserverStdDev.HasValue)
+                        {
+                            <span class="pill warning">⚠ @State.T("Écart-type", "StdDev") @o.ObserverStdDev.Value.ToString("0.00")</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+</div>
+
+@code {
+    private List<PlayerCardDto> players = [];
+    private List<ScoutObservationDto> observations = [];
+    private Guid selectedPlayerId;
+    private string obsFilterPlayer = "";
+    private ScoutContext context = ScoutContext.Match;
+    private string location = "Terrain Principal · Académie NextStar";
+    private double scoutWeight = 1.2;
+    private double techNote = 8.0, physNote = 8.0, tactNote = 7.5, mentNote = 8.0;
+    private string comment = "";
+    private bool submitting;
+    private bool listening;
+    private DotNetObjectReference<Scouting>? dotNetRef;
+
+    private double ComputedOverall => Math.Round((techNote + physNote + tactNote + mentNote) / 4.0, 1);
+
+    private IEnumerable<ScoutObservationDto> FilteredObs =>
+        string.IsNullOrWhiteSpace(obsFilterPlayer)
+            ? observations
+            : observations.Where(o => o.PlayerId.ToString() == obsFilterPlayer);
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.OnChange += HandleChange;
+        players = await Api.GetPlayersAsync();
+        if (players.Count > 0) selectedPlayerId = players[0].Id;
+        observations = await Api.GetObservationsAsync();
+    }
+
+    private void HandleChange() => InvokeAsync(StateHasChanged);
+
+    private void ResetForm()
+    {
+        techNote = 8.0; physNote = 8.0; tactNote = 7.5; mentNote = 8.0;
+        comment = "";
+        State.ShowToast(State.T("Brouillon prêt", "Draft Reset"), State.T("Formulaire d'observation réinitialisé.", "Observation form cleared."), "info");
+    }
+
+    private async Task SubmitObservation()
+    {
+        if (selectedPlayerId == Guid.Empty) return;
+        submitting = true;
+        var req = new CreateScoutObservationRequest(selectedPlayerId, State.UserName, scoutWeight, context, ComputedOverall, techNote, physNote, tactNote, mentNote, string.IsNullOrWhiteSpace(comment) ? State.T("Observation terrain enregistrée.", "Field observation logged.") : comment, location);
+        var saved = await Api.AddObservationAsync(req);
+        submitting = false;
+        if (saved is not null)
+        {
+            observations = await Api.GetObservationsAsync();
+            comment = "";
+            State.ShowToast(State.T("Observation enregistrée", "Observation Saved"), $"{saved.PlayerName} · {saved.OverallNote:0.0}/10");
+        }
+    }
+
+    private async Task StartVoice()
+    {
+        listening = true;
+        dotNetRef ??= DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("nextstarUI.startVoiceDictation", State.Language, dotNetRef);
+    }
+
+    [JSInvokable]
+    public void OnVoiceResult(string text)
+    {
+        comment = string.IsNullOrWhiteSpace(comment) ? text : $"{comment} {text}";
+        listening = false;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnVoiceEnded() { listening = false; StateHasChanged(); }
+
+    [JSInvokable]
+    public void OnVoiceUnsupported()
+    {
+        listening = false;
+        State.ShowToast(State.T("Dictée vocale", "Voice Dictation"), State.T("Votre navigateur ne supporte pas Web Speech API.", "Your browser does not support Web Speech API."), "warning");
+        StateHasChanged();
+    }
+
+    private static string Inv(double v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    private static double ParseInv(ChangeEventArgs e, double fallback) =>
+        double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback;
+
+    public void Dispose()
+    {
+        State.OnChange -= HandleChange;
+        dotNetRef?.Dispose();
+    }
+}

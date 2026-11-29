@@ -20,4 +20,17 @@ public sealed class PlayerTests
         evaluation.Criteria["Passe"].ShouldBe(75);
         evaluation.Criteria["Réflexes"].ShouldBe(90);
     }
+
+    [Fact]
+    public void Avatar_from_seed_is_deterministic_and_respects_goalkeeper_gloves()
+    {
+        var id = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var first = AvatarProfile.FromSeed(id, PlayerPosition.Goalkeeper, 1, "France");
+        var second = AvatarProfile.FromSeed(id, PlayerPosition.Goalkeeper, 1, "France");
+
+        first.SkinTone.ShouldBe(second.SkinTone);
+        first.HairStyle.ShouldBe(second.HairStyle);
+        first.Accessory.ShouldBe("Gloves");
+        first.ShirtNumber.ShouldBe(1);
+    }
 }

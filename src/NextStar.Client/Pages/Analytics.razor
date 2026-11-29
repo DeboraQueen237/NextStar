@@ -1,0 +1,120 @@
+@page "/analytics"
+@inject NextStarApiClient Api
+@inject AppStateService State
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>@State.T("Statistiques & Analytique | NextStar", "Analytics & Stats | NextStar")</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">NextStar Intelligence · Academy Observatory</div>
+        <h1>@State.T("Statistiques & Analytique Globale", "Academy Statistics & Analytics")</h1>
+        <p>@State.T("Distribution des StarScores, pépites sous-exploitées, couverture des postes et dynamique de progression.", "StarScore distributions, hidden-value gems, positional depth, and progression velocity.")</p>
+    </div>
+    <div class="heading-actions">
+        <button type="button" class="button button-outline" @onclick='() => Nav.NavigateTo("reports")'>▤ @State.T("Rapports PDF", "PDF Reports")</button>
+    </div>
+</div>
+
+@if (players.Count == 0)
+{
+    <div class="empty-state">@State.T("Chargement des données analytiques...", "Loading analytics...")</div>
+}
+else
+{
+    var avgAge = Math.Round(players.Average(p => p.Age), 1);
+    var totalGoals = players.Sum(p => p.Goals);
+    var totalAssists = players.Sum(p => p.Assists);
+    var topScore = players.Max(p => p.Score);
+
+    <div class="kpi-grid">
+        <div class="card kpi-card"><div class="kpi-label"><span>@State.T("Meilleur StarScore™", "Peak StarScore™")</span><span class="kpi-icon" style="color:var(--gold)">★</span></div><div class="kpi-value">@topScore.ToString("0.0")</div><div class="kpi-sub">@players.OrderByDescending(p => p.Score).First().Name</div></div>
+        <div class="card kpi-card"><div class="kpi-label"><span>@State.T("Âge moyen académie", "Average Squad Age")</span><span class="kpi-icon">⏱</span></div><div class="kpi-value">@avgAge <small>@State.T("ans", "yrs")</small></div><div class="kpi-sub">@State.T("Forte marge de progression U23", "High U23 development runway")</div></div>
+        <div class="card kpi-card"><div class="kpi-label"><span>@State.T("Buts cumulés", "Total Season Goals")</span><span class="kpi-icon">⚽</span></div><div class="kpi-value">@totalGoals</div><div class="kpi-sub">@totalAssists @State.T("passes décisives", "assists")</div></div>
+        <div class="card kpi-card"><div class="kpi-label"><span>@State.T("Disponibilité effectif", "Squad Availability")</span><span class="kpi-icon" style="color:var(--green)">✓</span></div><div class="kpi-value">@Math.Round(players.Count(p => p.Status != "Injured") * 100.0 / players.Count)%</div><div class="kpi-sub">@players.Count(p => p.Status == "Injured") @State.T("blessé(s) actif(s)", "currently injured")</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:18px">
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h2>@State.T("Couverture & niveau moyen par poste", "Positional Depth & Average Score")</h2>
+                    <p>@State.T("Détection rapide des postes à renforcer", "Identify recruitment needs per position")</p>
+                </div>
+            </div>
+            @foreach (var pos in Enum.GetValues<PlayerPosition>())
+            {
+                var grp = players.Where(p => p.PositionEnum == pos).ToList();
+                var avg = grp.Count > 0 ? Math.Round(grp.Average(p => p.Score), 1) : 0;
+                <div class="metric-row">
+                    <span><b>@State.PosLabel(pos)</b> <small style="color:var(--muted)">(@grp.Count)</small></span>
+                    <div class="metric-track"><span style="width:@avg%"></span></div>
+                    <b>@avg.ToString("0.0")</b>
+                </div>
+            }
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h2>@State.T("Top Pulse (Progression la plus rapide)", "Top Pulse Leaders")</h2>
+                    <p>@State.T("Pente de progression linéaire sur les dernières évaluations", "Linear slope over recent evaluations")</p>
+                </div>
+            </div>
+            <div class="player-list">
+                @foreach (var p in players.OrderByDescending(x => x.Trend).Take(5))
+                {
+                    <div class="player-row is-clickable" @onclick='() => Nav.NavigateTo($"players/{p.Id}")'>
+                        <FifaAvatarSvg Avatar="p.Avatar" Size="44" ShowBackdrop="false" />
+                        <div class="player-info">
+                            <span class="player-name">@p.Name</span>
+                            <span class="player-meta">@State.PosLabel(p.PositionEnum) · @p.Club</span>
+                        </div>
+                        <span class="pill">↗ +@p.Trend.ToString("0.0")</span>
+                        <div class="player-score"><strong>@p.Score.ToString("0.0")</strong></div>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="card table-card">
+        <div class="card-head">
+            <div>
+                <h2>💎 @State.T("Matrice Valeur Cachée & Efficacité Match", "Hidden Value & Match Efficiency Matrix")</h2>
+                <p>@State.T("Compare le StarScore™ d'évaluation au rendement réel en match (buts, passes, note moyenne)", "Compares evaluation StarScore™ vs. real match output")</p>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead><tr><th>@State.T("Joueur", "Player")</th><th>StarScore</th><th>@State.T("Matchs / B / P", "M / G / A")</th><th>@State.T("Note Match", "Match Rating")</th><th>@State.T("Signal Valeur Cachée", "Hidden Value Signal")</th></tr></thead>
+                <tbody>
+                    @foreach (var p in players.OrderByDescending(x => x.HiddenValueDelta))
+                    {
+                        <tr @onclick='() => Nav.NavigateTo($"players/{p.Id}")' style="cursor:pointer">
+                            <td><div class="table-player"><FifaAvatarSvg Avatar="p.Avatar" Size="38" ShowBackdrop="false" /><span><b>@p.Name</b><small>@State.PosLabel(p.PositionEnum)</small></span></div></td>
+                            <td><b style="color:var(--gold)">@p.Score.ToString("0.0")</b></td>
+                            <td>@p.Matches · @p.Goals · @p.Assists</td>
+                            <td><b>@p.MatchRating.ToString("0.0") / 10</b></td>
+                            <td><span class="pill @(p.HiddenValueTag == "Sous-exploité" ? "info" : p.HiddenValueTag == "Surcoté" ? "warning" : "neutral")">@State.HiddenTagLabel(p.HiddenValueTag) (@(p.HiddenValueDelta >= 0 ? "+" : "")@p.HiddenValueDelta.ToString("0.00"))</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private List<PlayerCardDto> players = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.OnChange += HandleChange;
+        players = await Api.GetPlayersAsync();
+    }
+
+    private void HandleChange() => InvokeAsync(StateHasChanged);
+    public void Dispose() => State.OnChange -= HandleChange;
+}

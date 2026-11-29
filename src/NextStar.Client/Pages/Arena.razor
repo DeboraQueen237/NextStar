@@ -1,4 +1,678 @@
 @page "/arena"
+@inject NextStarApiClient Api
+@inject AppStateService State
+@inject FormationOptimizer Optimizer
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
 <PageTitle>NextStar Arena | NextStar</PageTitle>
-<div class="page-heading"><div><div class="eyebrow">NextStar Arena · Simulation déterministe</div><h1>Le match se joue ici</h1><p>Composez, simulez et comprenez les décisions qui changent le match.</p></div><button class="button button-accent">▶ Lancer une simulation</button></div>
-<div class="split-grid"><section class="arena-board"><span class="pitch-dot" style="left:50%;bottom:10%">9</span><span class="pitch-dot" style="left:34%;bottom:27%">11</span><span class="pitch-dot" style="left:66%;bottom:27%">7</span><span class="pitch-dot" style="left:50%;bottom:32%">10</span><span class="pitch-dot" style="left:25%;bottom:49%">6</span><span class="pitch-dot" style="left:50%;bottom:49%">8</span><span class="pitch-dot" style="left:75%;bottom:49%">5</span><span class="pitch-dot" style="left:25%;top:29%">3</span><span class="pitch-dot" style="left:50%;top:24%">4</span><span class="pitch-dot" style="left:75%;top:29%">2</span><span class="pitch-dot" style="left:50%;top:9%">1</span><span class="pitch-dot away" style="left:50%;top:42%">9</span><span class="pitch-dot away" style="left:26%;top:58%">7</span><span class="pitch-dot away" style="left:74%;top:58%">11</span></section><div class="arena-side"><div class="scoreboard"><small>SIMULATION · 72'</small><strong>2 — 1</strong><span>NextStar XI &nbsp; · &nbsp; Paris Talent Lab</span></div><section class="card"><div class="card-head"><div><h2>Flux du match</h2><p>Actions clés expliquées</p></div><span class="pill">x1</span></div><div class="event-list"><div class="event"><span class="event-time">72'</span><div><b>NextStar XI · Récupération haute</b><small>Le milieu domine grâce à la densité dans l'axe.</small></div></div><div class="event"><span class="event-time">61'</span><div><b>Paris Talent Lab · Tir</b><small>Occasion créée sur le côté faible.</small></div></div><div class="event"><span class="event-time">48'</span><div><b>NextStar XI · But</b><small>Décalage de l'ailier puis finition.</small></div></div></div></section></div></div><div class="card" style="margin-top:18px"><div class="card-head"><div><h2>Analyse de cohérence</h2><p>Estimation selon les hypothèses du modèle · graine 4242</p></div><span class="pill">Confiance moyenne</span></div><div class="metric-row"><span>Victoire NextStar XI</span><div class="metric-track"><span style="width:64%"></span></div><b>64%</b></div><div class="metric-row"><span>Match nul</span><div class="metric-track"><span style="width:21%;background:var(--gold)"></span></div><b>21%</b></div><div class="metric-row"><span>Victoire adversaire</span><div class="metric-track"><span style="width:15%;background:var(--violet)"></span></div><b>15%</b></div></div>
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">NextStar Arena · @State.T("Moteur Déterministe, Jeu FIFA & Coaching", "Deterministic Engine, FIFA Gameplay & Coaching")</div>
+        <h1>@State.T("Le match se joue ici", "Matchday Intelligence Arena")</h1>
+        <p>@State.T("Composez votre 11 optimal, simulez 500 scénarios Monte-Carlo, jouez au clavier/tactile ou testez vos décisions de coach.", "Optimize your XI, run 500 Monte-Carlo simulations, play live 2D football, or train in the Coaching Academy.")</p>
+    </div>
+    <div class="heading-actions">
+        <span class="pill info">★ XI: @(lineup?.OverallRating.ToString("0.0") ?? "--") · @formation</span>
+    </div>
+</div>
+
+<div class="tabs-bar">
+    <button type="button" class="tab-btn @(arenaTab == "lineup" ? "is-active" : "")" @onclick='() => SwitchTab("lineup")'>🧩 @State.T("Composition Optimale", "Lineup Optimizer")</button>
+    <button type="button" class="tab-btn @(arenaTab == "sim" ? "is-active" : "")" @onclick='() => SwitchTab("sim")'>📊 @State.T("Simulation & Monte-Carlo", "Simulation & Monte-Carlo")</button>
+    <button type="button" class="tab-btn @(arenaTab == "play" ? "is-active" : "")" @onclick='() => SwitchTab("play")'>🎮 @State.T("Mode Jeu FIFA (60 FPS)", "FIFA Play Mode (60 FPS)")</button>
+    <button type="button" class="tab-btn @(arenaTab == "coaching" ? "is-active" : "")" @onclick='() => SwitchTab("coaching")'>🎓 @State.T("Académie de Coaching", "Coaching Academy")</button>
+</div>
+
+<!-- =============================================================== -->
+<!-- TAB 1: OPTIMAL LINEUP & INTERACTIVE PITCH                       -->
+<!-- =============================================================== -->
+@if (arenaTab == "lineup" && lineup is not null)
+{
+    <div class="split-grid">
+        <section class="card card-pad" style="padding-top:18px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    @foreach (var f in FormationOptimizer.Formations.Keys)
+                    {
+                        <button type="button" class="button @(formation == f ? "button-primary" : "button-outline")" style="padding:7px 11px" @onclick="() => SelectFormation(f)">@f</button>
+                    }
+                </div>
+                <button type="button" class="button button-accent" @onclick="AutoOptimize">⚡ @State.T("Auto-Optimiser", "Auto-Optimize")</button>
+            </div>
+
+            <div class="arena-pitch-interactive">
+                @foreach (var slot in slots)
+                {
+                    var isSel = selectedSlotIdx == slot.SlotIndex;
+                    var isWeak = !slot.IsNaturalPosition && !slot.IsSecondaryPosition;
+                    var playerCard = slot.Player is not null ? allPlayers.FirstOrDefault(p => p.Id == slot.Player.Id) : null;
+                    <button type="button"
+                            class="pitch-token @(isSel ? "is-selected" : "") @(isWeak ? "is-weak" : "")"
+                            style="left:@slot.PitchX.ToString(System.Globalization.CultureInfo.InvariantCulture)%;top:@slot.PitchY.ToString(System.Globalization.CultureInfo.InvariantCulture)%"
+                            @onclick="() => OnSlotClicked(slot.SlotIndex)">
+                        @if (playerCard is not null)
+                        {
+                            <FifaAvatarSvg Avatar="playerCard.Avatar" Size="34" ShowBackdrop="false" />
+                        }
+                        <small>@slot.SlotCode · @slot.EffectiveRating.ToString("0")</small>
+                        <b>@(slot.Player?.Name.Split(' ').LastOrDefault() ?? "—")</b>
+                    </button>
+                }
+            </div>
+            <p style="font-size:11.5px;color:var(--muted);margin-top:10px">
+                💡 @State.T("Cliquez sur deux joueurs sur le terrain (ou un joueur du banc à droite) pour les échanger en direct.", "Click any two players on the pitch (or a bench player on the right) to swap them live.")
+            </p>
+        </section>
+
+        <div style="display:flex;flex-direction:column;gap:16px">
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>@State.T("Notes par ligne", "Line Ratings") (@formation)</h2>
+                        <p>@State.T("Algorithme d'affectation optimale avec pénalités de poste & blessure", "Optimal assignment with position & injury penalties")</p>
+                    </div>
+                    <span class="pill">@lineup.OverallRating.ToString("0.0")</span>
+                </div>
+                <div class="metric-row"><span>@State.T("Attaque", "Attack")</span><div class="metric-track"><span style="width:@lineup.AttackRating%"></span></div><b>@lineup.AttackRating.ToString("0.0")</b></div>
+                <div class="metric-row"><span>@State.T("Milieu", "Midfield")</span><div class="metric-track"><span style="width:@lineup.MidfieldRating%"></span></div><b>@lineup.MidfieldRating.ToString("0.0")</b></div>
+                <div class="metric-row"><span>@State.T("Défense", "Defense")</span><div class="metric-track"><span style="width:@lineup.DefenseRating%"></span></div><b>@lineup.DefenseRating.ToString("0.0")</b></div>
+                <div class="metric-row"><span>@State.T("Collectif / Chimie", "Team Chemistry")</span><div class="metric-track"><span style="width:@lineup.Chemistry%;background:var(--gold)"></span></div><b>@lineup.Chemistry.ToString("0")%</b></div>
+            </section>
+
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>@State.T("Formations alternatives", "Alternative Formations")</h2>
+                        <p>@State.T("Comparaison automatique de votre effectif", "Auto-scored for your current squad")</p>
+                    </div>
+                </div>
+                @foreach (var alt in lineup.Alternatives)
+                {
+                    <div class="metric-row" style="cursor:pointer" @onclick="() => SelectFormation(alt.Formation)">
+                        <b>@alt.Formation</b>
+                        <div class="metric-track"><span style="width:@alt.Rating%"></span></div>
+                        <span class="pill @(alt.Formation == formation ? "" : "neutral")">@alt.Rating.ToString("0.0")</span>
+                    </div>
+                }
+            </section>
+
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>@State.T("Banc des remplaçants", "Substitutes Bench")</h2>
+                        <p>@State.T("Sélectionnez d'abord un titulaire sur le terrain pour remplacer", "Select a starter on the pitch first to substitute")</p>
+                    </div>
+                </div>
+                <div class="player-list">
+                    @foreach (var sub in BenchPlayers)
+                    {
+                        <div class="player-row is-clickable" @onclick="() => SwapWithBench(sub)">
+                            <FifaAvatarSvg Avatar="sub.Avatar" Size="38" ShowBackdrop="false" />
+                            <div class="player-info">
+                                <span class="player-name">@sub.Name</span>
+                                <span class="player-meta">@State.PosLabel(sub.PositionEnum) · OVR @sub.Score.ToString("0.0")</span>
+                            </div>
+                            <span class="pill info">⇄</span>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+<!-- =============================================================== -->
+<!-- TAB 2: LIVE 2D SIMULATION & MONTE-CARLO (500 RUNS)              -->
+<!-- =============================================================== -->
+@if (arenaTab == "sim")
+{
+    <div class="split-grid">
+        <div style="display:flex;flex-direction:column;gap:16px">
+            <section class="card card-pad" style="padding-top:16px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button type="button" class="button button-accent" @onclick="RunSimulation">▶ @State.T("Lancer la simulation", "Run Simulation")</button>
+                        <button type="button" class="button button-outline" @onclick="ToggleSimPause">@(simPaused ? "▶ " + State.T("Reprendre", "Resume") : "⏸ " + State.T("Pause", "Pause"))</button>
+                        @foreach (var spd in new[] { 1, 2, 4, 8 })
+                        {
+                            <button type="button" class="button @(simSpeed == spd ? "button-primary" : "button-outline")" style="padding:7px 10px" @onclick="() => SetSimSpeed(spd)">x@(spd)</button>
+                        }
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <small style="color:var(--muted)">@State.T("Graine", "Seed"):</small>
+                        <input type="number" style="width:82px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2)" @bind="simSeed" />
+                    </div>
+                </div>
+
+                <div class="arena-canvas-wrap">
+                    <canvas id="arena-sim-canvas" width="900" height="540" class="arena-canvas"></canvas>
+                </div>
+
+                <div class="form-row-3" style="margin-top:14px">
+                    <div class="form-field" style="margin-bottom:0">
+                        <label>@State.T("Pressing", "Pressing"): <b>@pressing%</b></label>
+                        <input type="range" min="20" max="95" value="@pressing" @oninput="OnPressingChanged" />
+                    </div>
+                    <div class="form-field" style="margin-bottom:0">
+                        <label>@State.T("Hauteur bloc", "Block Height"): <b>@blockHeight%</b></label>
+                        <input type="range" min="20" max="90" value="@blockHeight" @oninput="OnBlockChanged" />
+                    </div>
+                    <div class="form-field" style="margin-bottom:0">
+                        <label>@State.T("Tempo", "Tempo"): <b>@tempo%</b></label>
+                        <input type="range" min="25" max="95" value="@tempo" @oninput="OnTempoChanged" />
+                    </div>
+                </div>
+            </section>
+
+            @if (simResult is not null)
+            {
+                <section class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2>@State.T("Distribution Monte-Carlo", "Monte-Carlo Distribution") (@simResult.MonteCarlo.Simulations @State.T("simulations", "runs"))</h2>
+                            <p>@(State.IsEn ? simResult.MonteCarlo.DisclaimerEn : simResult.MonteCarlo.DisclaimerFr)</p>
+                        </div>
+                        <span class="pill neutral">σ = @simResult.MonteCarlo.GoalDiffStdDev.ToString("0.00")</span>
+                    </div>
+                    <div class="metric-row"><span>@State.T("Victoire NextStar XI", "NextStar XI Win")</span><div class="metric-track"><span style="width:@simResult.MonteCarlo.HomeWinPct%"></span></div><b>@simResult.MonteCarlo.HomeWinPct.ToString("0.0")%</b></div>
+                    <div class="metric-row"><span>@State.T("Match nul", "Draw")</span><div class="metric-track"><span style="width:@simResult.MonteCarlo.DrawPct%;background:var(--gold)"></span></div><b>@simResult.MonteCarlo.DrawPct.ToString("0.0")%</b></div>
+                    <div class="metric-row"><span>@State.T("Victoire adversaire", "Opponent Win")</span><div class="metric-track"><span style="width:@simResult.MonteCarlo.AwayWinPct%;background:var(--violet)"></span></div><b>@simResult.MonteCarlo.AwayWinPct.ToString("0.0")%</b></div>
+
+                    <div style="padding:12px 22px 18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                        <small style="color:var(--muted)">@State.T("Scores les plus probables :", "Most likely scores:")</small>
+                        @foreach (var sc in simResult.MonteCarlo.TopScores)
+                        {
+                            <span class="pill info">@sc.Score (@sc.ProbabilityPct.ToString("0.0")%)</span>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="scoreboard">
+                <small>SIMULATION · @liveMinute' · @State.T("GRAINE", "SEED") @simSeed</small>
+                <strong>@liveHomeScore — @liveAwayScore</strong>
+                <span>NextStar XI (@formation) &nbsp;·&nbsp; @opponentName (@awayStrength)</span>
+            </div>
+
+            <section class="card card-pad" style="padding-top:14px">
+                <div class="form-row-2">
+                    <div class="form-field" style="margin-bottom:0">
+                        <label>@State.T("Adversaire", "Opponent")</label>
+                        <input @bind="opponentName" />
+                    </div>
+                    <div class="form-field" style="margin-bottom:0">
+                        <label>@State.T("Niveau adverse", "Opponent Rating"): <b>@awayStrength</b></label>
+                        <input type="range" min="45" max="95" @bind="awayStrength" />
+                    </div>
+                </div>
+            </section>
+
+            @if (simResult is not null)
+            {
+                <section class="card">
+                    <div class="card-head">
+                        <div><h2>@State.T("Conseils tactiques explicables", "Explainable Tactical Advice")</h2></div>
+                    </div>
+                    <div class="card-pad">
+                        @foreach (var adv in simResult.MonteCarlo.Advice)
+                        {
+                            <div class="alert-card sev-warning" style="margin-bottom:10px">
+                                <b>@(State.IsEn ? adv.TitleEn : adv.TitleFr)</b>
+                                <p style="margin:5px 0 9px">@(State.IsEn ? adv.ExplanationEn : adv.ExplanationFr)</p>
+                                <button type="button" class="button button-primary" style="padding:6px 11px;font-size:11.5px" @onclick="() => ApplyAdviceAndRerun(adv)">
+                                    ⚡ @State.T("Appliquer et relancer", "Apply & Re-simulate")
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-head">
+                        <div><h2>@State.T("Flux du match", "Match Feed")</h2><p>Poss. @simResult.Possession% · xG @simResult.HomeXg.ToString("0.00") - @simResult.AwayXg.ToString("0.00")</p></div>
+                    </div>
+                    <div class="event-list">
+                        @foreach (var ev in simResult.Events.OrderByDescending(e => e.Minute))
+                        {
+                            <div class="event">
+                                <span class="event-time">@ev.Minute'</span>
+                                <div>
+                                    <b>@ev.Team · @ev.Type</b>
+                                    <small>@ev.Description</small>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+<!-- =============================================================== -->
+<!-- TAB 3: PLAYABLE FIFA-STYLE 2D MATCH (60 FPS KEYBOARD + TOUCH)   -->
+<!-- =============================================================== -->
+@if (arenaTab == "play")
+{
+    <div class="split-grid">
+        <section class="card card-pad" style="padding-top:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+                <div>
+                    <h2 style="font-size:16px">🎮 @State.T("Match Jouable NextStar (60 FPS)", "Playable NextStar Match (60 FPS)")</h2>
+                    <p style="font-size:11.5px;color:var(--muted)">@State.T("Les stats réelles de vos joueurs (Vitesse, Passe, Tir, Dribble, Endurance) pilotent la physique.", "Your squad's real ratings (Pace, Passing, Shooting, Dribbling, Stamina) drive live physics.")</p>
+                </div>
+                <button type="button" class="button button-accent" @onclick="StartPlayableMatch">▶ @(playActive ? State.T("Recommencer le match", "Restart Match") : State.T("Coup d'envoi !", "Kick Off!"))</button>
+            </div>
+
+            <div class="arena-canvas-wrap">
+                <canvas id="arena-play-canvas" width="900" height="540" class="arena-canvas"></canvas>
+            </div>
+
+            <!-- Mobile / Mouse Touch Gamepad -->
+            <div class="touch-controls">
+                <div class="dpad">
+                    <span></span>
+                    <button type="button" @onpointerdown="() => SetJoy(0, -1)" @onpointerup="() => SetJoy(0, 0)" @onpointerleave="() => SetJoy(0, 0)">▲</button>
+                    <span></span>
+                    <button type="button" @onpointerdown="() => SetJoy(-1, 0)" @onpointerup="() => SetJoy(0, 0)" @onpointerleave="() => SetJoy(0, 0)">◀</button>
+                    <button type="button" @onpointerdown="() => SetJoy(0, 1)" @onpointerup="() => SetJoy(0, 0)" @onpointerleave="() => SetJoy(0, 0)">▼</button>
+                    <button type="button" @onpointerdown="() => SetJoy(1, 0)" @onpointerup="() => SetJoy(0, 0)" @onpointerleave="() => SetJoy(0, 0)">▶</button>
+                </div>
+
+                <div class="action-pads">
+                    <button type="button" @onclick='() => TriggerPlayAction("pass")'>@State.T("PASSE (Espace)", "PASS (Space)")</button>
+                    <button type="button" style="border-color:var(--gold);color:var(--gold)" @onclick='() => TriggerPlayAction("shoot")'>@State.T("TIR (X)", "SHOOT (X)")</button>
+                    <button type="button" @onclick='() => TriggerPlayAction("through")'>@State.T("PROF. (C)", "THROUGH (C)")</button>
+                    <button type="button" @onclick='() => TriggerPlayAction("tackle")'>@State.T("TACLE (E)", "TACKLE (E)")</button>
+                    <button type="button" @onclick='() => TriggerPlayAction("switch")'>@State.T("CHANGER (R)", "SWITCH (R)")</button>
+                </div>
+            </div>
+        </section>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="scoreboard">
+                <small>LIVE FIFA MODE · @playMinute'</small>
+                <strong>@playHomeScore — @playAwayScore</strong>
+                <span>@State.T("Joueur contrôlé", "Controlled"): <b>@playControlledName</b> · ⚡ @playStamina%</span>
+            </div>
+
+            <section class="card card-pad" style="padding-top:16px">
+                <h3 style="font-size:14px;margin-bottom:10px">⌨ @State.T("Commandes Clavier", "Keyboard Controls")</h3>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Déplacement", "Move")</span><code>WASD / ZQSD / ↑↓←→</code></div>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Passe précise", "Short Pass")</span><code>Space</code></div>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Tir au but", "Shoot")</span><code>X</code></div>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Passe en profondeur", "Through Ball")</span><code>C</code></div>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Sprint", "Sprint")</span><code>Shift</code></div>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Tacle / Pressing", "Tackle / Press")</span><code>E</code></div>
+                <div class="metric-row" style="padding:7px 0"><span>@State.T("Changer de joueur", "Switch Player")</span><code>R / Tab</code></div>
+            </section>
+
+            @if (playFinished)
+            {
+                <section class="card card-pad" style="padding-top:16px;border-color:var(--gold)">
+                    <h3 style="color:var(--gold)">🏁 @State.T("Rapport de fin de match", "Full-Time Match Report")</h3>
+                    <p style="font-size:12.5px;margin:8px 0">
+                        @State.T("Score joué :", "Played Score:") <b>@playHomeScore - @playAwayScore</b>
+                        @if (simResult is not null)
+                        {
+                            <span> · @State.T("Moyenne simulée :", "Simulated Average:") <b>@simResult.MonteCarlo.AvgHomeGoals.ToString("0.0") - @simResult.MonteCarlo.AvgAwayGoals.ToString("0.0")</b></span>
+                        }
+                    </p>
+                    <span class="pill">@(playHomeScore > playAwayScore ? State.T("Victoire méritée !", "Victory!") : playHomeScore == playAwayScore ? State.T("Match nul équilibré", "Balanced Draw") : State.T("Revanche disponible !", "Rematch ready!"))</span>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+<!-- =============================================================== -->
+<!-- TAB 4: COACHING ACADEMY                                         -->
+<!-- =============================================================== -->
+@if (arenaTab == "coaching")
+{
+    <div class="split-grid">
+        <section class="card card-pad" style="padding-top:18px">
+            <h2 style="font-size:16px;margin-bottom:12px">🎓 @State.T("Scénarios tactiques chronométrés", "Timed Tactical Scenarios")</h2>
+            <div style="display:grid;gap:10px;margin-bottom:18px">
+                @foreach (var sc in CoachingAcademyEngine.Scenarios)
+                {
+                    <button type="button" class="quick-result-row @(selectedScenario.Id == sc.Id ? "is-active" : "")"
+                            style="@(selectedScenario.Id == sc.Id ? "border-color:var(--gold);background:var(--gold-soft)" : "")"
+                            @onclick="() => SelectScenario(sc)">
+                        <div class="qr-info">
+                            <b>@(State.IsEn ? sc.TitleEn : sc.TitleFr)</b>
+                            <small>@sc.StartMinute' · @sc.CurrentHomeGoals - @sc.CurrentAwayGoals · @sc.Difficulty</small>
+                        </div>
+                        <span class="pill info">@sc.TimeLimitSeconds s</span>
+                    </button>
+                }
+            </div>
+
+            <div class="section-note" style="margin:0 0 16px">
+                <b>@(State.IsEn ? selectedScenario.TitleEn : selectedScenario.TitleFr)</b><br />
+                @(State.IsEn ? selectedScenario.SituationEn : selectedScenario.SituationFr)
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-field">
+                    <label>@State.T("Nouvelle formation", "Switch Formation")</label>
+                    <select @bind="coachFormation">
+                        @foreach (var f in FormationOptimizer.Formations.Keys) { <option value="@f">@f</option> }
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>@State.T("Style tactique", "Tactical Style")</label>
+                    <select @bind="coachStyle">
+                        @foreach (var st in Enum.GetValues<TacticalStyle>()) { <option value="@st">@st</option> }
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row-3">
+                <div class="form-field"><label>Pressing: <b>@coachPress%</b></label><input type="range" min="20" max="90" @bind="coachPress" /></div>
+                <div class="form-field"><label>@State.T("Bloc", "Block"): <b>@coachBlock%</b></label><input type="range" min="20" max="90" @bind="coachBlock" /></div>
+                <div class="form-field"><label>Tempo: <b>@coachTempo%</b></label><input type="range" min="20" max="90" @bind="coachTempo" /></div>
+            </div>
+
+            <div class="form-field">
+                <label>@State.T("Changement / Remplacement clé", "Key Substitution")</label>
+                <select @bind="coachSub">
+                    <option value="DEF_FRESH">@State.T("Faire entrer un défenseur frais", "Bring on fresh defender")</option>
+                    <option value="MID_FRESH">@State.T("Renforcer le milieu (récupérateur)", "Reinforce midfield (ball-winner)")</option>
+                    <option value="WINGER_PACE">@State.T("Injecter un ailier rapide en contre", "Inject pacey counter-winger")</option>
+                    <option value="ATK_FRESH">@State.T("Ajouter un attaquant de pointe", "Add fresh center forward")</option>
+                </select>
+            </div>
+
+            <button type="button" class="button button-accent" style="width:100%;justify-content:center" @onclick="SubmitCoachingDecision">
+                ✦ @State.T("Valider ma décision (évalué sur 40 graines)", "Submit Decision (40-Seed Evaluation)")
+            </button>
+        </section>
+
+        <div style="display:flex;flex-direction:column;gap:16px">
+            @if (coachEval is not null)
+            {
+                <section class="card card-pad" style="padding-top:18px;border-color:var(--gold)">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <div>
+                            <div class="eyebrow">COACH SCORE</div>
+                            <h2 style="font-size:34px;color:var(--gold)">@coachEval.CoachScore / 100</h2>
+                        </div>
+                        <span class="pill">🏅 @coachEval.Badge</span>
+                    </div>
+                    <div class="metric-row" style="padding:10px 0"><span>@State.T("Réussite avec vos choix", "Success With Your Plan")</span><b>@coachEval.WinOrObjectiveRatePct.ToString("0.0")%</b></div>
+                    <div class="metric-row" style="padding:10px 0"><span>@State.T("Réussite sans ajustement", "Baseline Without Changes")</span><b>@coachEval.BaselineRatePct.ToString("0.0")%</b></div>
+                    <div class="metric-row" style="padding:10px 0"><span>@State.T("Impact réel du coaching", "Real Coaching Impact")</span><b style="color:@(coachEval.ImpactDeltaPct >= 0 ? "var(--green)" : "var(--red)")">@(coachEval.ImpactDeltaPct >= 0 ? "+" : "")@coachEval.ImpactDeltaPct.ToString("0.0")%</b></div>
+                    <div class="section-note" style="margin:12px 0 0">@(State.IsEn ? coachEval.FeedbackEn : coachEval.FeedbackFr)</div>
+                </section>
+            }
+
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>🏅 @State.T("Historique de coaching", "Coaching Sessions History")</h2>
+                        <p>@coachHistory.Count @State.T("scénarios complétés", "completed scenarios")</p>
+                    </div>
+                </div>
+                <div class="player-list">
+                    @foreach (var h in coachHistory.Take(6))
+                    {
+                        <div class="player-row">
+                            <div class="player-info">
+                                <span class="player-name">@h.ScenarioTitle</span>
+                                <span class="player-meta">@h.DecisionsSummary · 🏅 @h.BadgeEarned</span>
+                            </div>
+                            <span class="pill">@h.Score / 100</span>
+                        </div>
+                    }
+                    @if (coachHistory.Count == 0)
+                    {
+                        <div class="empty-state" style="padding:24px">@State.T("Complétez votre premier scénario pour débloquer un badge.", "Complete your first scenario to unlock a badge.")</div>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private string arenaTab = "lineup";
+    private List<PlayerCardDto> allPlayers = [];
+    private string formation = "4-3-3";
+    private LineupOptimizationResult? lineup;
+    private List<LineupSlotAssignment> slots = [];
+    private int? selectedSlotIdx;
+
+    // Simulation state
+    private int simSeed = 4242;
+    private int awayStrength = 76;
+    private string opponentName = "Paris Talent Lab";
+    private int pressing = 60, blockHeight = 56, tempo = 62;
+    private int simSpeed = 2;
+    private bool simPaused;
+    private int liveMinute, liveHomeScore, liveAwayScore;
+    private SimulationDto? simResult;
+
+    // Playable FIFA mode state
+    private bool playActive, playFinished;
+    private int playMinute, playHomeScore, playAwayScore, playStamina = 100;
+    private string playControlledName = "NextStar #9";
+
+    // Coaching Academy state
+    private CoachingScenario selectedScenario = CoachingAcademyEngine.Scenarios[0];
+    private string coachFormation = "4-2-3-1";
+    private TacticalStyle coachStyle = TacticalStyle.Balanced;
+    private int coachPress = 55, coachBlock = 48, coachTempo = 58;
+    private string coachSub = "MID_FRESH";
+    private CoachingEvaluation? coachEval;
+    private List<CoachSessionRecord> coachHistory = [];
+    private DateTime scenarioOpenedAt = DateTime.UtcNow;
+
+    private DotNetObjectReference<Arena>? dotNetRef;
+
+    private IEnumerable<PlayerCardDto> BenchPlayers
+    {
+        get
+        {
+            var starters = slots.Where(s => s.Player is not null).Select(s => s.Player!.Id).ToHashSet();
+            return allPlayers.Where(p => !starters.Contains(p.Id));
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.OnChange += HandleChange;
+        allPlayers = await Api.GetPlayersAsync();
+        AutoOptimize();
+        coachHistory = await Api.GetCoachHistoryAsync();
+    }
+
+    private void HandleChange() => InvokeAsync(StateHasChanged);
+
+    private List<ArenaPlayerInput> ToEngineInputs() => allPlayers.Select(p => new ArenaPlayerInput(
+        p.Id, p.Name, p.Avatar.ShirtNumber, p.PositionEnum, p.SecondaryPositionEnum, p.Score,
+        p.FifaStats.Pace, p.FifaStats.Physical, p.Pillars.Technique, p.FifaStats.Dribbling,
+        p.FifaStats.Passing, p.FifaStats.Shooting, p.Pillars.Mental, p.Pillars.Tactical,
+        p.Status == "Injured", 0, p.Avatar.SkinTone, p.Avatar.HairStyle, p.Avatar.HairColor,
+        p.Avatar.JerseyPrimary, p.Avatar.JerseySecondary)).ToList();
+
+    private void SelectFormation(string f)
+    {
+        formation = f;
+        AutoOptimize();
+    }
+
+    private void AutoOptimize()
+    {
+        lineup = Optimizer.OptimizeSquad(ToEngineInputs(), formation);
+        slots = lineup.Assignments.ToList();
+        selectedSlotIdx = null;
+    }
+
+    private void OnSlotClicked(int idx)
+    {
+        if (selectedSlotIdx is null)
+        {
+            selectedSlotIdx = idx;
+            return;
+        }
+        if (selectedSlotIdx == idx) { selectedSlotIdx = null; return; }
+
+        var a = slots[selectedSlotIdx.Value];
+        var b = slots[idx];
+        slots[selectedSlotIdx.Value] = a with { Player = b.Player, EffectiveRating = b.Player is null ? 45 : Math.Round(FormationOptimizer.SlotScore(b.Player, a.TargetPosition), 1), IsNaturalPosition = b.Player?.PrimaryPosition == a.TargetPosition };
+        slots[idx] = b with { Player = a.Player, EffectiveRating = a.Player is null ? 45 : Math.Round(FormationOptimizer.SlotScore(a.Player, b.TargetPosition), 1), IsNaturalPosition = a.Player?.PrimaryPosition == b.TargetPosition };
+        selectedSlotIdx = null;
+        RecalcLineupSummary();
+    }
+
+    private void SwapWithBench(PlayerCardDto bench)
+    {
+        if (selectedSlotIdx is null)
+        {
+            State.ShowToast(State.T("Astuce", "Tip"), State.T("Cliquez d'abord sur un titulaire du terrain.", "Click a starter on the pitch first."), "info");
+            return;
+        }
+        var input = ToEngineInputs().First(x => x.Id == bench.Id);
+        var slot = slots[selectedSlotIdx.Value];
+        slots[selectedSlotIdx.Value] = slot with { Player = input, EffectiveRating = Math.Round(FormationOptimizer.SlotScore(input, slot.TargetPosition), 1), IsNaturalPosition = input.PrimaryPosition == slot.TargetPosition };
+        selectedSlotIdx = null;
+        RecalcLineupSummary();
+    }
+
+    private void RecalcLineupSummary()
+    {
+        if (lineup is null) return;
+        var def = Math.Round(slots.Where(s => s.TargetPosition is PlayerPosition.Goalkeeper or PlayerPosition.CentreBack or PlayerPosition.FullBack).Average(s => s.EffectiveRating), 1);
+        var mid = Math.Round(slots.Where(s => s.TargetPosition is PlayerPosition.DefensiveMidfielder or PlayerPosition.CentralMidfielder).Average(s => s.EffectiveRating), 1);
+        var atk = Math.Round(slots.Where(s => s.TargetPosition is PlayerPosition.Winger or PlayerPosition.Striker).Average(s => s.EffectiveRating), 1);
+        var nat = slots.Count(s => s.IsNaturalPosition);
+        var chem = Math.Clamp(55 + nat * 4, 40, 99);
+        lineup = lineup with { DefenseRating = def, MidfieldRating = mid, AttackRating = atk, Chemistry = chem, OverallRating = Math.Round((def + mid + atk) / 3.0, 1) };
+    }
+
+    private async Task SwitchTab(string tab)
+    {
+        await JS.InvokeVoidAsync("nextstarArena.stop");
+        arenaTab = tab;
+        StateHasChanged();
+        if (tab == "sim" && simResult is null)
+        {
+            await Task.Delay(50);
+            await RunSimulation();
+        }
+    }
+
+    private async Task RunSimulation()
+    {
+        var homeStr = (int)Math.Round(lineup?.OverallRating ?? 80);
+        simResult = await Api.SimulateArenaAsync(new SimulationRequest(formation, homeStr, awayStrength, "Balanced", simSeed, pressing, blockHeight, tempo, 500, "NextStar XI", opponentName));
+        liveMinute = 0;
+        liveHomeScore = 0;
+        liveAwayScore = 0;
+        simPaused = false;
+        dotNetRef ??= DotNetObjectReference.Create(this);
+        var homeRoster = slots.Select(s => s.Player).Where(p => p is not null).ToList();
+        await JS.InvokeVoidAsync("nextstarArena.start", "arena-sim-canvas", "sim", homeRoster, Array.Empty<object>(), simResult.Events, dotNetRef);
+        await JS.InvokeVoidAsync("nextstarArena.setSpeed", simSpeed);
+        await JS.InvokeVoidAsync("nextstarArena.setTactics", pressing, blockHeight, tempo);
+    }
+
+    private async Task ToggleSimPause()
+    {
+        simPaused = !simPaused;
+        await JS.InvokeVoidAsync("nextstarArena.setPaused", simPaused);
+    }
+
+    private async Task SetSimSpeed(int spd)
+    {
+        simSpeed = spd;
+        await JS.InvokeVoidAsync("nextstarArena.setSpeed", spd);
+    }
+
+    private async Task OnPressingChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out var v)) { pressing = v; await JS.InvokeVoidAsync("nextstarArena.setTactics", pressing, blockHeight, tempo); } }
+    private async Task OnBlockChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out var v)) { blockHeight = v; await JS.InvokeVoidAsync("nextstarArena.setTactics", pressing, blockHeight, tempo); } }
+    private async Task OnTempoChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out var v)) { tempo = v; await JS.InvokeVoidAsync("nextstarArena.setTactics", pressing, blockHeight, tempo); } }
+
+    private async Task ApplyAdviceAndRerun(AdviceDto adv)
+    {
+        pressing = adv.RecommendedPressing;
+        blockHeight = adv.RecommendedBlockHeight;
+        tempo = adv.RecommendedTempo;
+        formation = adv.RecommendedFormation;
+        AutoOptimize();
+        await RunSimulation();
+        State.ShowToast(State.T("Conseil appliqué", "Advice Applied"), $"{formation} · Press {pressing}% · Bloc {blockHeight}%");
+    }
+
+    private async Task StartPlayableMatch()
+    {
+        playActive = true;
+        playFinished = false;
+        playMinute = 0; playHomeScore = 0; playAwayScore = 0; playStamina = 100;
+        dotNetRef ??= DotNetObjectReference.Create(this);
+        var homeRoster = slots.Select(s => s.Player).Where(p => p is not null).ToList();
+        await JS.InvokeVoidAsync("nextstarArena.start", "arena-play-canvas", "play", homeRoster, Array.Empty<object>(), Array.Empty<object>(), dotNetRef);
+        State.ShowToast(State.T("Coup d'envoi !", "Kick Off!"), State.T("Utilisez WASD/Flèches + Espace (Passe) + X (Tir)", "Use WASD/Arrows + Space (Pass) + X (Shoot)"), "info");
+    }
+
+    private Task SetJoy(double dx, double dy) => JS.InvokeVoidAsync("nextstarArena.setJoystick", dx, dy).AsTask();
+    private Task TriggerPlayAction(string act) => JS.InvokeVoidAsync("nextstarArena.action", act).AsTask();
+
+    [JSInvokable]
+    public void OnSimEventTriggered(int minute, int home, int away, int idx)
+    {
+        liveMinute = minute; liveHomeScore = home; liveAwayScore = away;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnSimFinished(int home, int away)
+    {
+        liveMinute = 90; liveHomeScore = simResult?.HomeGoals ?? home; liveAwayScore = simResult?.AwayGoals ?? away;
+        simPaused = true;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnHudUpdate(int minute, int home, int away, int stamina, string playerName)
+    {
+        playMinute = minute; playHomeScore = home; playAwayScore = away; playStamina = stamina; playControlledName = playerName;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnPlayMatchFinished(int home, int away)
+    {
+        playMinute = 90; playHomeScore = home; playAwayScore = away; playFinished = true;
+        State.ShowToast(State.T("Fin du match !", "Full Time!"), $"NextStar XI {home} — {away} {opponentName}");
+        StateHasChanged();
+    }
+
+    private void SelectScenario(CoachingScenario sc)
+    {
+        selectedScenario = sc;
+        coachEval = null;
+        scenarioOpenedAt = DateTime.UtcNow;
+    }
+
+    private async Task SubmitCoachingDecision()
+    {
+        var elapsed = Math.Max(3, (int)(DateTime.UtcNow - scenarioOpenedAt).TotalSeconds);
+        var decision = new CoachingDecision(selectedScenario.Id, coachFormation, new TacticalInstructions(coachPress, coachBlock, coachTempo, coachStyle), coachSub, elapsed);
+        coachEval = await Api.EvaluateCoachingAsync(decision);
+        coachHistory = await Api.GetCoachHistoryAsync();
+        State.ShowToast($"CoachScore {coachEval.CoachScore}/100", $"🏅 {coachEval.Badge}");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        State.OnChange -= HandleChange;
+        try { await JS.InvokeVoidAsync("nextstarArena.stop"); } catch { }
+        dotNetRef?.Dispose();
+    }
+}

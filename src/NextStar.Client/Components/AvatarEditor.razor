@@ -1,0 +1,109 @@
+@using NextStar.Client.Services
+@using NextStar.Domain
+@using NextStar.Shared
+@inject AppStateService State
+
+<div class="avatar-editor-grid">
+    <div class="avatar-editor-preview">
+        <FifaAvatarSvg Avatar="Value" Size="176" />
+        <button type="button" class="button button-outline" style="margin-top:10px;width:100%;justify-content:center" @onclick="Randomize">
+            🎲 @State.T("Générer aléatoirement", "Randomize Avatar")
+        </button>
+    </div>
+
+    <div class="avatar-editor-controls">
+        <div class="form-field">
+            <label>@State.T("Teint de peau", "Skin Tone")</label>
+            <div class="swatch-row">
+                @foreach (var tone in AvatarProfile.SkinTones)
+                {
+                    <button type="button" class="swatch @(Value.SkinTone == tone ? "is-active" : "")" style="background:@tone" @onclick="() => Update(Value with { SkinTone = tone })"></button>
+                }
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-field">
+                <label>@State.T("Coiffure", "Hairstyle")</label>
+                <select value="@Value.HairStyle" @onchange="e => Update(Value with { HairStyle = e.Value?.ToString() ?? Value.HairStyle })">
+                    @foreach (var hs in AvatarProfile.HairStyles)
+                    {
+                        <option value="@hs">@hs</option>
+                    }
+                </select>
+            </div>
+            <div class="form-field">
+                <label>@State.T("Barbe", "Facial Hair")</label>
+                <select value="@Value.FacialHair" @onchange="e => Update(Value with { FacialHair = e.Value?.ToString() ?? Value.FacialHair })">
+                    @foreach (var fh in AvatarProfile.FacialHairs)
+                    {
+                        <option value="@fh">@fh</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="form-field">
+            <label>@State.T("Couleur des cheveux", "Hair Color")</label>
+            <div class="swatch-row">
+                @foreach (var hc in AvatarProfile.HairColors)
+                {
+                    <button type="button" class="swatch @(Value.HairColor == hc ? "is-active" : "")" style="background:@hc" @onclick="() => Update(Value with { HairColor = hc })"></button>
+                }
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-field">
+                <label>@State.T("Motif du maillot", "Jersey Pattern")</label>
+                <select value="@Value.JerseyPattern" @onchange="e => Update(Value with { JerseyPattern = e.Value?.ToString() ?? Value.JerseyPattern })">
+                    @foreach (var pat in AvatarProfile.JerseyPatterns)
+                    {
+                        <option value="@pat">@pat</option>
+                    }
+                </select>
+            </div>
+            <div class="form-field">
+                <label>@State.T("Accessoire", "Accessory")</label>
+                <select value="@Value.Accessory" @onchange="e => Update(Value with { Accessory = e.Value?.ToString() ?? Value.Accessory })">
+                    @foreach (var acc in AvatarProfile.Accessories)
+                    {
+                        <option value="@acc">@acc</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row-3">
+            <div class="form-field">
+                <label>@State.T("Maillot 1", "Kit Primary")</label>
+                <input type="color" value="@Value.JerseyPrimary" @onchange="e => Update(Value with { JerseyPrimary = e.Value?.ToString() ?? Value.JerseyPrimary })" />
+            </div>
+            <div class="form-field">
+                <label>@State.T("Maillot 2", "Kit Accent")</label>
+                <input type="color" value="@Value.JerseySecondary" @onchange="e => Update(Value with { JerseySecondary = e.Value?.ToString() ?? Value.JerseySecondary })" />
+            </div>
+            <div class="form-field">
+                <label>@State.T("Numéro", "Shirt #")</label>
+                <input type="number" min="1" max="99" value="@Value.ShirtNumber" @onchange="e => Update(Value with { ShirtNumber = int.TryParse(e.Value?.ToString(), out var n) ? Math.Clamp(n, 1, 99) : Value.ShirtNumber })" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AvatarDto Value { get; set; } = default!;
+    [Parameter] public EventCallback<AvatarDto> ValueChanged { get; set; }
+
+    private async Task Update(AvatarDto next)
+    {
+        Value = next;
+        await ValueChanged.InvokeAsync(next);
+    }
+
+    private async Task Randomize()
+    {
+        var p = AvatarProfile.FromSeed(Guid.NewGuid(), PlayerPosition.CentralMidfielder, Value.ShirtNumber);
+        await Update(new AvatarDto(p.SkinTone, p.HairStyle, p.HairColor, p.FacialHair, p.JerseyPrimary, p.JerseySecondary, p.JerseyPattern, Value.ShirtNumber, p.Expression, p.Accessory));
+    }
+}

@@ -9,12 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Blazor-ApexCharts" Version="8.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.9" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.9" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Localization" Version="11.0.0" />
-    <PackageReference Include="MudBlazor" Version="9.14.0" />
-    <PackageReference Include="SkiaSharp.Views.Blazor" Version="4.158.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\NextStar.Application\NextStar.Application.csproj" />
     <ProjectReference Include="..\NextStar.Shared\NextStar.Shared.csproj" />
     <ProjectReference Include="..\NextStar.Engine\NextStar.Engine.csproj" />
   </ItemGroup>
