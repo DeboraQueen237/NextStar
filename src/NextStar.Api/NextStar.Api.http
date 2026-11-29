@@ -1,0 +1,6 @@
+@NextStar.Api_HostAddress = http://localhost:5234
+
+GET {{NextStar.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
