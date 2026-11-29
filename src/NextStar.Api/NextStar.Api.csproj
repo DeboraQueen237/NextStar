@@ -18,6 +18,7 @@
     <ProjectReference Include="..\NextStar.Application\NextStar.Application.csproj" />
     <ProjectReference Include="..\NextStar.Infrastructure\NextStar.Infrastructure.csproj" />
     <ProjectReference Include="..\NextStar.Shared\NextStar.Shared.csproj" />
+    <ProjectReference Include="..\NextStar.Engine\NextStar.Engine.csproj" />
   </ItemGroup>
 
 </Project>
