@@ -1,16 +1,7 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
-
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
+@inherits LayoutComponentBase
+<div class="app-shell">
+    <aside class="sidebar @(sidebarOpen ? "is-open" : "")"><div class="brand-lockup"><img src="images/logo.png" alt="NextStar" class="brand-logo" /><div><strong>NextStar</strong><small>CAREER & TALENT</small></div></div><div class="workspace-switcher"><span class="avatar avatar-small">NS</span><span><b>Académie NextStar</b><small>Workspace principal</small></span><span class="chevron">⌄</span></div><NavMenu OnNavigate="CloseSidebar" /><div class="sidebar-bottom"><div class="support-card"><span class="support-icon">✦</span><div><b>Besoin d'aide ?</b><small>Découvrir le guide NextStar</small></div><span>↗</span></div><div class="user-card"><span class="avatar">DQ</span><span><b>Debora Queen</b><small>Administratrice</small></span><span class="more">•••</span></div></div></aside>
+    @if (sidebarOpen) { <button class="sidebar-backdrop" @onclick="CloseSidebar" aria-label="Fermer le menu"></button> }
+    <main class="main-area"><header class="topbar"><button class="mobile-menu" @onclick="ToggleSidebar" aria-label="Ouvrir le menu">☰</button><div class="breadcrumbs"><span>Vue d'ensemble</span><span class="crumb-separator">/</span><b>@CurrentTitle</b></div><div class="topbar-actions"><button class="icon-button" title="Rechercher">⌕</button><button class="icon-button notification" title="Notifications">♢<i></i></button><span class="topbar-divider"></span><button class="language-button">FR <span>⌄</span></button><span class="avatar avatar-small">DQ</span></div></header><section class="content-area">@Body</section></main>
 </div>
+@code { private bool sidebarOpen; [Inject] private NavigationManager NavManager { get; set; } = default!; private string CurrentTitle => NavManager.Uri.Contains("players") ? "Joueurs" : NavManager.Uri.Contains("scouting") ? "Détection des talents" : NavManager.Uri.Contains("comparison") ? "Comparaison" : NavManager.Uri.Contains("arena") ? "Arena" : NavManager.Uri.Contains("reports") ? "Rapports" : "Tableau de bord"; private void ToggleSidebar() => sidebarOpen = !sidebarOpen; private void CloseSidebar() => sidebarOpen = false; }
