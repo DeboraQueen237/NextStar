@@ -11,7 +11,7 @@ public enum PlayerPosition
     Striker
 }
 
-public enum PlayerStatus { Active, Injured, Loaned, Archived }
+public enum PlayerStatus { Active, Injured, Loaned, Archived, Unverified }
 
 public enum PotentialCategory
 {
@@ -39,6 +39,12 @@ public enum ScoutContext { Match, Training, Tournament }
 public enum TacticalStyle { Balanced, Possession, HighPress, CounterAttack, DirectPlay }
 
 public enum DifficultyLevel { Easy, Normal, Hard, Legendary }
+
+public enum SocialChannel { General, News, Wonderkids, LockerRoom, Mercato }
+
+public enum SocialMediaType { None, Image, Video, TalentAnalysis }
+
+public enum VideoCategory { YoungTalent, MatchAction, SkillsDemo, FootballNews, UserUpload }
 
 public sealed class AvatarProfile
 {
@@ -90,7 +96,7 @@ public sealed class AvatarProfile
 
         var skinIndex = (nationality?.ToLowerInvariant()) switch
         {
-            "sénégal" or "mali" or "cameroun" or "côte d'ivoire" or "nigeria" or "ghana" => 5 + (hash % 3),
+            "sénégal" or "mali" or "cameroun" or "côte d'ivoire" or "nigeria" or "ghana" or "guinée" => 5 + (hash % 3),
             "maroc" or "algérie" or "tunisie" or "brésil" or "colombie" or "mexique" => 2 + (hash % 3),
             "japon" or "corée du sud" => 1 + (hash % 2),
             _ => hash % SkinTones.Length
@@ -118,6 +124,7 @@ public sealed class Player
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public DateOnly BirthDate { get; set; }
+    public bool BirthDateApproximate { get; set; }
     public string Nationality { get; set; } = string.Empty;
     public int HeightCm { get; set; }
     public decimal WeightKg { get; set; }
@@ -125,13 +132,17 @@ public sealed class Player
     public PlayerPosition? SecondaryPosition { get; set; }
     public string PreferredFoot { get; set; } = "Droit";
     public string Club { get; set; } = string.Empty;
-    public PlayerStatus Status { get; set; } = PlayerStatus.Active;
+    public string League { get; set; } = "Top 5 Europe";
+    public PlayerStatus Status { get; set; } = PlayerStatus.Unverified;
     public string Archetype { get; set; } = string.Empty;
     public string DnaCode { get; set; } = string.Empty;
     public string? PhotoPath { get; set; }
+    public bool IsRealPlayer { get; set; }
+    public string RealHeadlineFr { get; set; } = string.Empty;
+    public string RealHeadlineEn { get; set; } = string.Empty;
     public int ShirtNumber { get; set; } = 10;
     public DateOnly? ContractEndDate { get; set; }
-    public decimal MarketValueEur { get; set; } = 150_000m;
+    public decimal MarketValueEur { get; set; }
     public AvatarProfile Avatar { get; set; } = new();
     public List<Evaluation> Evaluations { get; } = [];
     public List<Performance> Performances { get; } = [];
@@ -152,7 +163,7 @@ public sealed class Evaluation
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid PlayerId { get; init; }
     public Guid EvaluatorId { get; init; }
-    public string EvaluatorName { get; set; } = "Debora Queen";
+    public string EvaluatorName { get; set; } = "Scout local";
     public DateTime Date { get; init; } = DateTime.UtcNow;
     public double Speed { get; set; }
     public double Endurance { get; set; }
@@ -195,7 +206,7 @@ public sealed class Performance
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid PlayerId { get; init; }
-    public string Season { get; set; } = "2025-2026";
+    public string Season { get; set; } = "2026-2027";
     public string Club { get; set; } = string.Empty;
     public int Matches { get; set; }
     public int Minutes { get; set; }
@@ -246,7 +257,7 @@ public sealed class ScoutObservation
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid PlayerId { get; init; }
     public string PlayerName { get; set; } = string.Empty;
-    public string ScoutName { get; set; } = "Debora Queen";
+    public string ScoutName { get; set; } = "Scout local";
     public double ScoutWeight { get; set; } = 1.0;
     public DateTime Date { get; init; } = DateTime.UtcNow;
     public ScoutContext Context { get; set; } = ScoutContext.Match;
@@ -276,7 +287,7 @@ public sealed class AlertItem
 public sealed class AuditLogEntry
 {
     public Guid Id { get; init; } = Guid.NewGuid();
-    public string UserName { get; set; } = "Debora Queen";
+    public string UserName { get; set; } = "Scout local";
     public string Role { get; set; } = "Admin";
     public string Action { get; set; } = string.Empty;
     public string EntityType { get; set; } = string.Empty;
@@ -303,13 +314,13 @@ public sealed class SavedLineup
     public string PlayersJson { get; set; } = "[]";
     public string InstructionsJson { get; set; } = "{}";
     public double TeamRating { get; set; }
-    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class CoachSessionRecord
 {
     public Guid Id { get; init; } = Guid.NewGuid();
-    public string UserName { get; set; } = "Debora Queen";
+    public string UserName { get; set; } = "Scout local";
     public string ScenarioId { get; set; } = string.Empty;
     public string ScenarioTitle { get; set; } = string.Empty;
     public int Score { get; set; }
@@ -328,6 +339,143 @@ public sealed class AppUser
     public string Language { get; set; } = "fr";
     public string Theme { get; set; } = "dark";
     public DateTime? LastLoginAt { get; set; }
+}
+
+// =========================================================================
+// SOCIAL NETWORK & TEAM LOCKER ROOM ENTITIES (NextStar Pulse Social™)
+// =========================================================================
+public sealed class SocialPost
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string AuthorName { get; set; } = string.Empty;
+    public string AuthorHandle { get; set; } = string.Empty;
+    public string AuthorRole { get; set; } = string.Empty;
+    public string AuthorBadge { get; set; } = "Club";
+    public string? AuthorPhotoPath { get; set; }
+    public string SourceName { get; set; } = string.Empty;
+    public string SourceUrl { get; set; } = string.Empty;
+    public DateTime? SourcePublishedAt { get; set; }
+    public bool IsVerified { get; set; } = true;
+    public SocialChannel Channel { get; set; } = SocialChannel.General;
+    public string ContentFr { get; set; } = string.Empty;
+    public string ContentEn { get; set; } = string.Empty;
+    public string Hashtags { get; set; } = string.Empty;
+    public SocialMediaType MediaType { get; set; } = SocialMediaType.None;
+    public string? MediaPath { get; set; }
+    public Guid? TaggedPlayerId { get; set; }
+    public string? TaggedPlayerName { get; set; }
+    public double? TalentDetectionPct { get; set; }
+    public string? TalentVerdictBadge { get; set; }
+    public int LikesCount { get; set; }
+    public int FireCount { get; set; }
+    public bool IsLikedByMe { get; set; }
+    public bool IsFiredByMe { get; set; }
+    public bool IsBookmarked { get; set; }
+    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+    public List<SocialComment> Comments { get; set; } = [];
+}
+
+public sealed class SocialComment
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid PostId { get; init; }
+    public string AuthorName { get; set; } = string.Empty;
+    public string AuthorRole { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+}
+
+public sealed class TeamChatMessage
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string RoomName { get; set; } = "Vestiaire Pro";
+    public string SenderName { get; set; } = string.Empty;
+    public string SenderRole { get; set; } = string.Empty;
+    public string MessageText { get; set; } = string.Empty;
+    public string? AttachmentLabel { get; set; }
+    public DateTime Timestamp { get; init; } = DateTime.UtcNow;
+}
+
+public sealed class FollowSuggestion
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Handle { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string SubtitleFr { get; set; } = string.Empty;
+    public string SubtitleEn { get; set; } = string.Empty;
+    public string? PhotoPath { get; set; }
+    public bool IsFollowing { get; set; }
+}
+
+// =========================================================================
+// FOOTBALL VIDEO HUB & VISION AI TALENT DETECTION ENTITIES
+// =========================================================================
+public sealed class FootballVideoClip
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string TitleFr { get; set; } = string.Empty;
+    public string TitleEn { get; set; } = string.Empty;
+    public VideoCategory Category { get; set; } = VideoCategory.YoungTalent;
+    public string DurationDisplay { get; set; } = "0:20";
+    public string VideoPath { get; set; } = string.Empty;
+    public string? ThumbnailPhotoPath { get; set; }
+    public string PlayerFeatured { get; set; } = string.Empty;
+    public string ClubOrCompetition { get; set; } = string.Empty;
+    public int ViewsCount { get; set; }
+    public int LikesCount { get; set; }
+    public bool IsLikedByMe { get; set; }
+    public string DescriptionFr { get; set; } = string.Empty;
+    public string DescriptionEn { get; set; } = string.Empty;
+    public DateTime PublishedAt { get; init; } = DateTime.UtcNow;
+}
+
+public sealed class VideoTalentAnalysisRecord
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string CandidateName { get; set; } = string.Empty;
+    public int Age { get; set; } = 17;
+    public string Nationality { get; set; } = "Cameroun";
+    public PlayerPosition Position { get; set; } = PlayerPosition.Winger;
+    public string Club { get; set; } = "Académie NextStar";
+    public string VideoPath { get; set; } = string.Empty;
+    public string? SnapshotPath { get; set; }
+    public double TalentProbabilityPct { get; set; }
+    public bool IsRemarkable { get; set; }
+    public string VerdictBadgeFr { get; set; } = string.Empty;
+    public string VerdictBadgeEn { get; set; } = string.Empty;
+    public double PredictedStarScoreNow { get; set; }
+    public double PredictedScore1Yr { get; set; }
+    public double PredictedScore3Yr { get; set; }
+    public double PredictedPrimeScore { get; set; }
+    public double ProCareerProbabilityPct { get; set; }
+    public decimal EstimatedFutureValueEur { get; set; }
+    public string ClosestRealStarName { get; set; } = string.Empty;
+    public double ClosestRealStarSimilarityPct { get; set; }
+    public string RecommendedLeagues { get; set; } = string.Empty;
+    public string ScoutingSummaryFr { get; set; } = string.Empty;
+    public string ScoutingSummaryEn { get; set; } = string.Empty;
+    public double Speed { get; set; }
+    public double Endurance { get; set; }
+    public double Technique { get; set; }
+    public double Dribbling { get; set; }
+    public double Passing { get; set; }
+    public double Shooting { get; set; }
+    public double Vision { get; set; }
+    public double Tactics { get; set; }
+    public double Discipline { get; set; }
+    public double Consistency { get; set; }
+    public double TopSprintKmh { get; set; }
+    public int TrackedFrames { get; set; }
+    public double MotionIntensity { get; set; }
+    public double PeakBurstIntensity { get; set; }
+    public int DirectionChanges { get; set; }
+    public double MovementCoveragePct { get; set; }
+    public double TempoConsistencyPct { get; set; }
+    public double AnalysisConfidencePct { get; set; }
+    public string AnalysisMethod { get; set; } = string.Empty;
+    public string EvidenceSummary { get; set; } = string.Empty;
+    public Guid? LinkedPlayerId { get; set; }
+    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
 }
 
 public sealed record ScoreBreakdown(string Criterion, double Weight, double Value, double Contribution);

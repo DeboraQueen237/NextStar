@@ -48,7 +48,13 @@ public sealed record PlayerCardDto(
     AvatarDto Avatar,
     StarPillarsDto Pillars,
     FifaStatsDto FifaStats,
-    bool IsDeleted = false);
+    bool IsDeleted = false,
+    string? PhotoPath = null,
+    bool IsRealPlayer = false,
+    string League = "Top 5 Europe",
+    string RealHeadlineFr = "",
+    string RealHeadlineEn = "",
+    bool BirthDateApproximate = false);
 
 public sealed record StarPillarsDto(
     double Technique,
@@ -101,7 +107,7 @@ public sealed record HistoryPointDto(string Label, double Value, string Date, do
 
 public sealed record ProjectionPointDto(string Horizon, double Expected, double LowerBound, double UpperBound);
 
-public sealed record SimilarPlayerDto(Guid Id, string Name, string Position, string Club, double Score, double SimilarityPct, AvatarDto Avatar);
+public sealed record SimilarPlayerDto(Guid Id, string Name, string Position, string Club, double Score, double SimilarityPct, AvatarDto Avatar, string? PhotoPath = null);
 
 public sealed record TrainingDrillDto(string Criterion, string TitleFr, string TitleEn, string DescriptionFr, string DescriptionEn, double CurrentValue, double PotentialGain, string Priority);
 
@@ -159,9 +165,14 @@ public sealed record CreatePlayerRequest(
     string Club,
     string PreferredFoot = "Droit",
     int ShirtNumber = 10,
-    decimal MarketValueEur = 150_000m,
+    decimal MarketValueEur = 0,
     DateOnly? ContractEndDate = null,
-    AvatarDto? Avatar = null);
+    AvatarDto? Avatar = null,
+    string? PhotoPath = null,
+    string League = "Académie / Pro",
+    string RealHeadlineFr = "",
+    string RealHeadlineEn = "",
+    bool BirthDateApproximate = false);
 
 public sealed record UpdatePlayerRequest(
     string FirstName,
@@ -178,7 +189,9 @@ public sealed record UpdatePlayerRequest(
     int ShirtNumber,
     decimal MarketValueEur,
     DateOnly? ContractEndDate,
-    AvatarDto? Avatar);
+    AvatarDto? Avatar,
+    string? PhotoPath = null,
+    bool BirthDateApproximate = false);
 
 public sealed record DuplicateMatchDto(Guid PlayerId, string FullName, string Club, DateOnly BirthDate, double SimilarityPct);
 
@@ -199,7 +212,7 @@ public sealed record CreateEvaluationRequest(
     double Distribution = 0,
     double Saves = 0,
     double Handling = 0,
-    string EvaluatorName = "Debora Queen");
+    string EvaluatorName = "Scout local");
 
 public sealed record CreateCareerEntryRequest(string ClubName, string Country, DateOnly StartDate, DateOnly? EndDate, ArrivalType ArrivalType, decimal? TransferFeeEur, string Notes);
 public sealed record CreateInjuryRequest(string Type, InjurySeverity Severity, DateOnly StartDate, DateOnly? EndDate, string Notes);
@@ -261,67 +274,6 @@ public sealed record WeightProfileDto(
     PlayerPosition Position,
     Dictionary<string, double> Weights,
     int Version);
-
-public sealed record SimulationRequest(
-    string Formation,
-    int HomeStrength,
-    int AwayStrength,
-    string Style,
-    int Seed,
-    int Pressing = 60,
-    int BlockHeight = 55,
-    int Tempo = 60,
-    int MonteCarloRuns = 500,
-    string HomeTeamName = "NextStar XI",
-    string AwayTeamName = "Paris Talent Lab");
-
-public sealed record SimulationDto(
-    int HomeGoals,
-    int AwayGoals,
-    int Possession,
-    int Shots,
-    int ShotsOnTarget,
-    int AwayShots,
-    int AwayShotsOnTarget,
-    int Chances,
-    double HomeXg,
-    double AwayXg,
-    int PassAccuracy,
-    int Seed,
-    string Summary,
-    IReadOnlyList<MatchEventDto> Events,
-    MonteCarloDto MonteCarlo);
-
-public sealed record MatchEventDto(int Minute, string Team, string Type, string Description, double PitchX = 50, double PitchY = 50);
-
-public sealed record MonteCarloDto(
-    int Simulations,
-    double HomeWinPct,
-    double DrawPct,
-    double AwayWinPct,
-    double AvgHomeGoals,
-    double AvgAwayGoals,
-    double GoalDiffStdDev,
-    IReadOnlyList<ScoreProbDto> TopScores,
-    IReadOnlyList<AdviceDto> Advice,
-    string DisclaimerFr,
-    string DisclaimerEn);
-
-public sealed record ScoreProbDto(string Score, double ProbabilityPct);
-
-public sealed record AdviceDto(
-    string Code,
-    string TitleFr,
-    string TitleEn,
-    string ExplanationFr,
-    string ExplanationEn,
-    int RecommendedPressing,
-    int RecommendedBlockHeight,
-    int RecommendedTempo,
-    string RecommendedFormation);
-
-public sealed record AuthLoginRequest(string Email, string Password);
-public sealed record AuthResponse(string Token, string DisplayName, string Email, string Role, string Language, string Theme);
 
 public sealed record CsvImportRowError(int LineNumber, string RawName, string Error);
 public sealed record CsvImportResult(int ImportedCount, int RejectedCount, IReadOnlyList<CsvImportRowError> Errors, bool Committed);

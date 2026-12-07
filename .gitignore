@@ -485,6 +485,8 @@ $RECYCLE.BIN/
 data/
 backups/
 uploads/
+src/NextStar.Installer/Payload/
+installer/NextStarSetup.exe
 *.db
 *.db-shm
 *.db-wal

@@ -11,8 +11,10 @@ public sealed class PlayerValidator : AbstractValidator<Player>
         RuleFor(x => x.LastName).NotEmpty().MaximumLength(80);
         RuleFor(x => x.Nationality).NotEmpty().MaximumLength(80);
         RuleFor(x => x.Club).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.HeightCm).InclusiveBetween(140, 230);
-        RuleFor(x => x.WeightKg).InclusiveBetween(35, 150);
+        RuleFor(x => x.HeightCm).Must(value => value == 0 || value is >= 140 and <= 230)
+            .WithMessage("La taille doit être comprise entre 140 et 230 cm, ou laissée à 0 si elle est inconnue.");
+        RuleFor(x => x.WeightKg).Must(value => value == 0 || value is >= 35 and <= 150)
+            .WithMessage("Le poids doit être compris entre 35 et 150 kg, ou laissé à 0 s’il est inconnu.");
         RuleFor(x => x.BirthDate)
             .Must(d => d >= new DateOnly(1980, 1, 1) && d <= DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-8)))
             .WithMessage("La date de naissance doit être comprise entre 1980 et il y a 8 ans.");

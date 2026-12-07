@@ -1,73 +1,71 @@
-# NextStar · Career & Talent Management
+# NextStar Constellation™ Desktop v3.0
 
-**NextStar** est une plateforme professionnelle de gestion de carrière footballistique, de détection de talents explicable et de simulation tactique, construite en **C# / .NET 10**, **ASP.NET Core Minimal API (SQLite + EF Core)** et **Blazor WebAssembly PWA**.
+**Application Native Windows Desktop (100% WPF · `.NET 10 Windows` · Zéro interface web)** dédiée à la **gestion de carrière footballistique**, au **scouting explicable StarScore™**, à la **détection vidéo de jeunes talents par Intelligence Artificielle (`Vision AI™`)**, à la **médiathèque football (`NextStar TV`)** et au **réseau social de club (`Pulse Social™`)**.
 
 ---
 
-## Signature & Marque de Fabrique : **NextStar Constellation™**
+## Signature & Architecture 100% Desktop (Eco-CPU)
 
-- **Avatars Footballistiques Type FIFA & Cartes Holographiques StarCard™** : chaque joueur possède un avatar vectoriel réaliste personnalisable (teint, 12 coiffures, barbes, 6 motifs de maillot dont *Constellation*, couleurs, numéro, accessoires/gants gardien) affiché dans une carte à paliers (**Supernova 90+**, **Très grand potentiel 80–89**, **Prometteur 70–79**, **Académie <70**) avec ses 6 statistiques clés (`VIT/TIR/PAS/DRI/TAC/PHY` ou `REF/ARR/JAP/SOR/PLA/DIS`).
-- **Étoile StarScore™ à 5 Piliers** : SVG dynamique à 5 branches (*Technique, Physique, Mental, Tactique, Régularité*) remplies de 0 à 100 % — deux joueurs de même note globale affichent deux étoiles visuellement distinctes.
-- **Explicabilité Totale** : décomposition en cascade (*Waterfall*), facteur d'âge transparent, marge d'incertitude (`±`), niveau de confiance, code ADN (`WG-SPD-DRI-92`), archétype avec règle affichée, Pulse de progression, projection 6/12 mois avec bande d'incertitude, joueurs similaires (cosinus centré), valeur cachée et plan d'entraînement priorisé.
-- **NextStar Arena (4 modules intégrés)** :
-  1. **Composition Optimale** (`4-3-3`, `4-4-2`, `4-2-3-1`, `3-5-2`, `5-3-2`) avec affectation optimale 2-opt, notes par ligne et échanges interactifs sur terrain.
-  2. **Simulation Déterministe & Monte-Carlo (500 matchs)** : terrain 2D animé, vitesse `x1` à `x8`, graine reproductible, réglages tactiques en direct et conseils cliquables *« Appliquer et relancer »*.
-  3. **Mode Jeu Type FIFA (60 FPS)** : match 2D jouable au clavier (`WASD`/`ZQSD`/Flèches, `Espace`=Passe, `X`=Tir, `C`=Profondeur, `Shift`=Sprint, `E`=Tacle, `R`/`Tab`=Changer de joueur) et au tactile mobile (D-Pad + boutons d'action), piloté par les vraies notes des joueurs.
-  4. **Académie de Coaching** : scénarios tactiques chronométrés évalués sur 40 graines déterministes, CoachScore, badges et historique.
+- **100% Application de Bureau Native Windows (WPF)** : aucune interface web, aucun serveur HTTP local, aucun navigateur requis.
+- **Installateur Graphique Windows Natif (`installer/NextStarSetup.exe`)** : assistant d'installation de bureau moderne qui installe l'application dans `%LOCALAPPDATA%\Programs\NextStar`, crée les raccourcis **Bureau** et **Menu Démarrer**, enregistre la désinstallation dans Windows (*Applications & Fonctionnalités*) et lance l'application.
+- **Conception Eco-CPU (Zéro surchauffe processeur)** :
+  - Échantillonnage vidéo intelligent plafonné à **28 images clés basse consommation (`160x90`)** avec suivi cinématique OpenCV en **moins de 100 ms**.
+  - Boucle de jeu Arena plafonnée à **30 FPS (`DispatcherTimer`)** et mise en veille automatique (`0% CPU`) dès que l'utilisateur quitte l'écran ou met en pause.
+  - Lecteurs vidéo natifs en mode manuel (aucun décodage vidéo en arrière-plan).
 
 ---
 
 ## Fonctionnalités Clés
 
-| Module | Détails |
-| --- | --- |
-| **Tableau de bord** | KPIs avec sparklines, vitrine Cartes FIFA StarCard™, Pulse de progression, alertes urgentes et pépites Valeur Cachée. |
-| **Joueurs & Carrière** | Vue Cartes FIFA / Vue Tableau Pro, CRUD complet, détection de doublons flous (Levenshtein), Studio Avatar FIFA, Chronologie vivante (clubs sans chevauchement, blessures, trophées), corbeille & restauration Admin, import CSV transactionnel, export Excel (`.xlsx`) et CSV. |
-| **Mode Scout** | Formulaire mobile-first (sliders 1–10), poids du scout, dictée vocale (Web Speech API) et alerte automatique d'écart-type entre recruteurs. |
-| **Comparaison** | Face-à-face dynamique entre n'importe quels joueurs, radar 5 piliers superposé, lecture synthétique, compatibilité d'effectif et export CSV. |
-| **Statistiques** | Couverture et niveau moyen par poste, classement Pulse, matrice Valeur Cachée et disponibilité de l'effectif. |
-| **Rapports Constellation** | Génération PDF bilingue (FR/EN) côté API via **QuestPDF**, export classeur académie via **ClosedXML**. |
-| **Bilingue FR/EN & Thèmes** | Bascule instantanée **Français / English** et **Sombre / Clair / Système** depuis la barre supérieure et Paramètres (persistée dans `localStorage` et synchronisée via `Accept-Language`). |
-| **Sécurité, Rôles & Audit** | Base **SQLite + EF Core**, authentification **JWT + BCrypt**, 4 rôles (`Admin`, `Recruiter`, `Coach`, `ReadOnly`), éditeur de pondérations (validation 100 %), journal d'audit append-only et sauvegarde SQLite `VACUUM INTO`. |
+### 1. Gestion des Joueurs, Carrières & StarScore™ Constellation (Mission Première)
+- **18 Footballeurs Réels préchargés avec leurs vraies photographies officielles** (*Lamine Yamal, Kylian Mbappé, Achraf Hakimi, Carlos Baleba, Jude Bellingham, Vinícius Júnior, Erling Haaland, Désiré Doué, Warren Zaïre-Emery, Pau Cubarsí, Estêvão Willian, Endrick, Kobbie Mainoo, Leny Yoro, Gianluigi Donnarumma, Mike Maignan, Ademola Lookman, Serhou Guirassy*) et contexte d'actualité 2026/2027.
+- **Double signature visuelle** : vraies photos portrait officielles **et** éditeur interactif d'**Avatar FIFA Vectoriel** (coiffure, barbe, couleurs et motifs du maillot, numéro) sur des **Cartes Holographiques FIFA StarCard™**.
+- **Étoile Vectorielle 5 Piliers StarScore™** (*Technique, Physique, Mental, Tactique, Régularité*) + **Décomposition explicable Waterfall** (critère × pondération = contribution exacte) + **Indice Pulse**, **Projections à 6 et 12 mois**, **Joueurs réels similaires (cosinus)** et **Plan d'entraînement ciblé**.
+- **Gestion complète de carrière** : CRUD joueur avec anti-doublon flou, étapes de carrière sans chevauchement, suivi médical des blessures, palmarès/trophées, observations Mode Scout avec alerte de divergence, corbeille avec restauration, journal d'audit SQLite, sauvegarde atomique `VACUUM INTO`, exports **PDF QuestPDF**, **Excel (.xlsx ClosedXML)** et **import/export CSV**.
+
+### 2. Détection de Talents Vidéo par IA en 1 Clic (`NextStar Vision AI™`)
+- Chargez en **1 clic** l'une des séquences réelles intégrées (match U16 US Torcy, Coupe U20 Paris, Coupe du Monde FIFA U-17) ou importez n'importe quelle vidéo `.mp4 / .mov / .avi / .mkv` depuis votre PC.
+- **Analyse IA Hybride Multimodale** :
+  - **Cloud Vision IA** : compatible **Google Gemini Vision (`gemini-2.5-flash`)** et **OpenAI Vision (`gpt-4o-mini`)** sur les images clés extraites + télémétrie OpenCV, ou **Ollama Vision** en local.
+  - **NextStar Eco-Neural IA (Local · Sans clé API · 0% Surchauffe)** : moteur embarqué actif immédiatement hors-ligne ou en relais automatique.
+- **Verdict complet** : verrouillage visuel du joueur (*Target Lock-On HUD*), établissement automatique des **10 statistiques**, **Pourcentage de Talent (`%`)**, badge **Talent Remarquable**, prédiction de progression (**Actuel → +1 an → +3 ans → Prime**), **Probabilité de belle carrière pro (`%`)**, **Valeur marchande Prime estimée (`€`)**, **Footballeur pro le plus proche**, publication automatique sur le réseau social, **export PDF Vision AI™** et **intégration en 1 clic dans l'effectif & suivi de carrière**.
+
+### 3. Réseau Social Football & Vestiaire d'Équipe (`NextStar Pulse Social™`)
+- Fil interactif par canaux (*Tout, Actualités, Pépites, Vestiaire, Mercato, Favoris*) avec synchronisation en direct du flux RSS **BBC Sport Football**.
+- Publication de posts avec **identification d'un joueur de l'effectif**, **photos/vidéos**, `#hashtags` tendances cliquables, réactions (`❤️`, `🔥`), sauvegarde en favoris (`★`) et fil de commentaires.
+- **Salons de discussion d'équipe** (*Vestiaire Pro, Cellule Scouting, Staff Tactique, Suivi Carrière*) et suivi de clubs/académies partenaires (*EFBC Douala, La Masia U19, Campus PSG, Chelsea Cobham*).
+
+### 4. Médiathèque Vidéo (`NextStar TV`) & Arena Tactique
+- **NextStar TV** : vidéos réelles de jeunes talents en action, extraits FIFA U-17 World Cup, coulisses Premier League, import de vidéos locales et bascule en 1 clic vers `Vision AI™`.
+- **Arena Tactique** : optimiseur d'équipe sur terrain vectoriel, simulateur Monte-Carlo (500 matchs), **mini-jeu FIFA jouable au clavier/souris** (`ZQSD/Flèches`, `Espace` Passe, `X` Tir, `E` Tacle, `R` Changer) et **Coaching Academy**.
+- **Bilingue FR / EN & Thème Sombre / Clair interactifs** : changement instantané en direct depuis la barre supérieure ou l'écran Paramètres, avec persistance locale.
 
 ---
 
-## Démarrage rapide
+## Installation & Lancement Rapide
 
-### Prérequis
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`dotnet --version` -> `10.x`)
+### Option A — Via l'Installateur Graphique Windows (`NextStarSetup.exe`)
+Double-cliquez sur **`installer\NextStarSetup.exe`** (ou régénérez-le via `powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1`), choisissez vos options de raccourcis Bureau / Menu Démarrer et cliquez sur **Installer NextStar Desktop**.
 
-### 1. Compiler et exécuter les tests
+### Option B — En ligne de commande développeur (Eco-CPU `-m:1`)
+Prérequis : **Windows 10/11 (x64)** et **.NET 10 SDK**.
+
 ```powershell
-dotnet restore NextStar.slnx
-dotnet build NextStar.slnx
-dotnet test NextStar.slnx
+dotnet build NextStar.slnx -m:1 /p:BuildInParallel=false
+dotnet test NextStar.slnx -m:1
+dotnet run --project src/NextStar.Desktop/NextStar.Desktop.csproj
 ```
-
-### 2. Lancer l'API et le Client WebAssembly
-Dans un premier terminal (API + base SQLite `src/NextStar.Api/data/nextstar.db`) :
-```powershell
-dotnet run --project src/NextStar.Api --urls http://localhost:5234
-```
-Dans un second terminal (Client Blazor WebAssembly PWA) :
-```powershell
-dotnet run --project src/NextStar.Client --urls http://localhost:5277
-```
-
-Ouvrir ensuite **`http://localhost:5277`** dans votre navigateur.
-
-### Comptes de démonstration (JWT)
-| Rôle | Email | Mot de passe |
-| --- | --- | --- |
-| Administratrice | `admin@nextstar.app` | `NextStar2026!` |
-| Recruteur / Scout | `scout@nextstar.app` | `NextStar2026!` |
-| Entraîneur | `coach@nextstar.app` | `NextStar2026!` |
-| Lecture seule | `viewer@nextstar.app` | `NextStar2026!` |
-
-> Consultez également [GUIDE_UTILISATEUR.md](GUIDE_UTILISATEUR.md) pour le manuel détaillé pas à pas.
 
 ---
 
-## Principes produit
+## Structure de la Solution Clean Architecture
 
-NextStar est un outil d'aide à la décision : aucune note, projection ou simulation n'est présentée comme une prédiction certaine. Chaque résultat expose ses pondérations, ses hypothèses et sa marge d'incertitude.
+- `src/NextStar.Domain` : Entités métier, profils d'avatars FIFA, modèles sociaux et rapports vidéo IA.
+- `src/NextStar.Application` : Calculateur explicable `StarScoreCalculator`, `PlayerInsightsService`, suivi vidéo Eco-CPU `VideoFrameAnalysisService`, `VideoTalentAnalyzerService` et connecteur IA multimodal `AiScoutingProviderService`.
+- `src/NextStar.Engine` : Moteur déterministe `ArenaSimulator`, Monte-Carlo, `FormationOptimizer` et `CoachingAcademyEngine`.
+- `src/NextStar.Infrastructure` : Persistance SQLite EF Core (`nextstar_desktop_v3.db`), générateur PDF `ConstellationPdfGenerator` (QuestPDF), `ExcelCsvService` (ClosedXML) et `NextStarDesktopRepository`.
+- `src/NextStar.Desktop` : Application native Windows WPF (vues Constellation, Cartes FIFA, Vision AI™, Pulse Social™, NextStar TV, Arena).
+- `src/NextStar.Installer` : Assistant graphique Windows Setup & Désinstallateur (`NextStarSetup.exe`).
+- `tests/` : Suites de tests unitaires xUnit (`NextStar.Domain.Tests`, `NextStar.Application.Tests`, `NextStar.Engine.Tests`).
+
+Consultez **[GUIDE_UTILISATEUR.md](GUIDE_UTILISATEUR.md)** pour le guide complet d'utilisation et le protocole détaillé de tests.

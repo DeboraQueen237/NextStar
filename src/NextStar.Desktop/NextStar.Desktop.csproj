@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Assets\nextstar.ico</ApplicationIcon>
+    <AssemblyName>NextStar.Desktop</AssemblyName>
+    <Product>NextStar Constellation Desktop</Product>
+    <Company>NextStar Football Intelligence</Company>
+    <Version>2.1.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NextStar.Domain\NextStar.Domain.csproj" />
+    <ProjectReference Include="..\NextStar.Application\NextStar.Application.csproj" />
+    <ProjectReference Include="..\NextStar.Infrastructure\NextStar.Infrastructure.csproj" />
+    <ProjectReference Include="..\NextStar.Engine\NextStar.Engine.csproj" />
+    <ProjectReference Include="..\NextStar.Shared\NextStar.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**\*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

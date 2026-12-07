@@ -1,10 +1,10 @@
 <Solution>
-  <Project Path="src/NextStar.Api/NextStar.Api.csproj" />
   <Project Path="src/NextStar.Application/NextStar.Application.csproj" />
-  <Project Path="src/NextStar.Client/NextStar.Client.csproj" />
+  <Project Path="src/NextStar.Desktop/NextStar.Desktop.csproj" />
   <Project Path="src/NextStar.Domain/NextStar.Domain.csproj" />
   <Project Path="src/NextStar.Engine/NextStar.Engine.csproj" />
   <Project Path="src/NextStar.Infrastructure/NextStar.Infrastructure.csproj" />
+  <Project Path="src/NextStar.Installer/NextStar.Installer.csproj" />
   <Project Path="src/NextStar.Shared/NextStar.Shared.csproj" />
   <Project Path="tests/NextStar.Application.Tests/NextStar.Application.Tests.csproj" />
   <Project Path="tests/NextStar.Domain.Tests/NextStar.Domain.Tests.csproj" />

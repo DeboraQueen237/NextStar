@@ -3,9 +3,11 @@
   <ItemGroup>
     <ProjectReference Include="..\NextStar.Application\NextStar.Application.csproj" />
     <ProjectReference Include="..\NextStar.Shared\NextStar.Shared.csproj" />
+    <ProjectReference Include="..\NextStar.Engine\NextStar.Engine.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="CsvHelper" Version="34.1.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />

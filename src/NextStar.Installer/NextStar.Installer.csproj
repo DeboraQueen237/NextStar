@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>..\NextStar.Desktop\Assets\nextstar.ico</ApplicationIcon>
+    <AssemblyName>NextStarSetup</AssemblyName>
+    <Product>NextStar Constellation Desktop Setup</Product>
+    <Company>NextStar Football Intelligence</Company>
+    <Version>3.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\NextStar.Desktop\Assets\logo_clean.png" LogicalName="NextStar.Logo.png" />
+    <EmbeddedResource Include="Payload\payload.zip" LogicalName="NextStar.Payload.zip" Condition="Exists('Payload\payload.zip')" />
+  </ItemGroup>
+
+</Project>

@@ -20,6 +20,14 @@ public sealed class NextStarDbContext(DbContextOptions<NextStarDbContext> option
     public DbSet<CoachSessionRecord> CoachSessions => Set<CoachSessionRecord>();
     public DbSet<AppUser> Users => Set<AppUser>();
 
+    // Social Network & Video AI Hub tables
+    public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
+    public DbSet<SocialComment> SocialComments => Set<SocialComment>();
+    public DbSet<TeamChatMessage> TeamChatMessages => Set<TeamChatMessage>();
+    public DbSet<FollowSuggestion> FollowSuggestions => Set<FollowSuggestion>();
+    public DbSet<FootballVideoClip> VideoClips => Set<FootballVideoClip>();
+    public DbSet<VideoTalentAnalysisRecord> VideoAnalyses => Set<VideoTalentAnalysisRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -72,6 +80,17 @@ public sealed class NextStarDbContext(DbContextOptions<NextStarDbContext> option
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.Email).IsUnique();
         });
+
+        modelBuilder.Entity<SocialPost>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasMany(x => x.Comments).WithOne().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<SocialComment>(b => b.HasKey(x => x.Id));
+        modelBuilder.Entity<TeamChatMessage>(b => b.HasKey(x => x.Id));
+        modelBuilder.Entity<FollowSuggestion>(b => b.HasKey(x => x.Id));
+        modelBuilder.Entity<FootballVideoClip>(b => b.HasKey(x => x.Id));
+        modelBuilder.Entity<VideoTalentAnalysisRecord>(b => b.HasKey(x => x.Id));
     }
 
     public async Task<string> CreateBackupAsync(string backupDirectory, CancellationToken ct = default)
